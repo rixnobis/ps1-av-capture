@@ -30,8 +30,10 @@ LIBS = {"ps1-av-capture": ROOT / "lib" / "av.pretty", "ps1-av-hat": HAT / "lib" 
 FPDIR = Path("/usr/share/kicad/footprints")
 GEO = json.loads((TOOLS / "mg_dxf_geometry.json").read_text())
 
-# ---- the one switch that is still unresolved: which DXF header is the board's U12 ------------
-TOP_IS_U12 = True            # True: DXF top header = U12 = J4, bottom = U13 = J5. Flip + rebuild.
+# ---- which DXF header is the board's U12 -----------------------------------------------------
+# The DXF is the component side rotated 180 degrees, so its top header is the one along the
+# DC-jack edge, whose silkscreen power row (VIN/GND/5V0/3V3/GND) starts at the jack end: U12.
+TOP_IS_U12 = True            # True: DXF top header = U12 = J4, bottom = U13 = J5.
 
 OFFX, OFFY = 190.0, 0.0      # sheet offset added to h-coords (keeps the hat on the A4 page)
 PITCH = 2.54
