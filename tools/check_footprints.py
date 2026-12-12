@@ -12,7 +12,8 @@ from pathlib import Path
 import pcbnew
 
 ROOT = Path(__file__).resolve().parent.parent
-LIBS = {"ps1-av-capture": str(ROOT / "lib" / "av.pretty")}
+LIBS = {"ps1-av-capture": str(ROOT / "lib" / "av.pretty"),
+        "ps1-av-hat": str(ROOT / "hat" / "lib" / "hat.pretty")}
 STOCK = Path("/usr/share/kicad/footprints")
 
 root = ET.parse(sys.argv[1]).getroot()
