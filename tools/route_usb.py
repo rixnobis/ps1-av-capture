@@ -31,6 +31,30 @@ def tracks(board):
     return sorted(board.GetTracks(), key=key)
 
 
+def add_stub(board, net, a, b, width, layer):
+    """A locked track from a to b (board mm): the pad stubs fanout.py and escape.py lay."""
+    t = pcbnew.PCB_TRACK(board)
+    t.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(OX + a[0]), pcbnew.FromMM(OY + a[1])))
+    t.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(OX + b[0]), pcbnew.FromMM(OY + b[1])))
+    t.SetWidth(pcbnew.FromMM(width))
+    t.SetLayer(layer)
+    t.SetNet(net)
+    t.SetLocked(True)
+    board.Add(t)
+
+
+def add_stub_via(board, net, a, b, width, layer, via_d, via_drill):
+    """A locked stub from the pad at a to a locked via at b (board mm)."""
+    add_stub(board, net, a, b, width, layer)
+    v = pcbnew.PCB_VIA(board)
+    v.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(OX + b[0]), pcbnew.FromMM(OY + b[1])))
+    v.SetWidth(pcbnew.FromMM(via_d))
+    v.SetDrill(pcbnew.FromMM(via_drill))
+    v.SetNet(net)
+    v.SetLocked(True)
+    board.Add(v)
+
+
 W = 0.25                     # 90 ohm on L1/L2 and L4/L3, docs/stackup.md
 F, B = pcbnew.F_Cu, pcbnew.B_Cu
 

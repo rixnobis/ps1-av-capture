@@ -14,7 +14,7 @@ from pathlib import Path
 import pcbnew
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from route_usb import PLANES, OX, OY, PCB, footprints, tracks  # noqa: E402
+from route_usb import PLANES, OX, OY, PCB, add_stub, add_stub_via, footprints, tracks  # noqa: E402
 
 VIA_D, VIA_DRILL, CLEAR, STUB = 0.45, 0.2, 0.2, 0.25
 SKIP = {("U1", "101")}                     # TVP7002 exposed pad already carries its via grid
@@ -139,14 +139,7 @@ def main():
                 else:
                     end = (px, cy - math.copysign(3.1 - 0.2, cy - py))
                 if stub_clear(net, (px, py), end):     # only pins whose axis meets pad 101
-                    t = pcbnew.PCB_TRACK(board)
-                    t.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(OX + px), pcbnew.FromMM(OY + py)))
-                    t.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(OX + end[0]), pcbnew.FromMM(OY + end[1])))
-                    t.SetWidth(pcbnew.FromMM(STUB))
-                    t.SetLayer(pcbnew.F_Cu)
-                    t.SetNet(nets[net])
-                    t.SetLocked(True)
-                    board.Add(t)
+                    add_stub(board, nets[net], (px, py), end, STUB, pcbnew.F_Cu)
                     obst.append((net, "seg", ((px, py), end), STUB / 2))
                     placed += 1
                     continue
@@ -182,21 +175,8 @@ def main():
                                      or k == "seg" and collinear(g, ((px, py), (vx, vy))))
                        for n, k, g, hw in obst[n_pad_obst:]):
                     continue                          # the stub would run over a same-net via or stub
-                t = pcbnew.PCB_TRACK(board)
-                t.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(OX + px), pcbnew.FromMM(OY + py)))
-                t.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(OX + vx), pcbnew.FromMM(OY + vy)))
-                t.SetWidth(pcbnew.FromMM(STUB))
-                t.SetLayer(pcbnew.B_Cu if p.IsOnLayer(pcbnew.B_Cu) else pcbnew.F_Cu)
-                t.SetNet(nets[net])
-                t.SetLocked(True)
-                board.Add(t)
-                v = pcbnew.PCB_VIA(board)
-                v.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(OX + vx), pcbnew.FromMM(OY + vy)))
-                v.SetWidth(pcbnew.FromMM(VIA_D))
-                v.SetDrill(pcbnew.FromMM(VIA_DRILL))
-                v.SetNet(nets[net])
-                v.SetLocked(True)
-                board.Add(v)
+                add_stub_via(board, nets[net], (px, py), (vx, vy), STUB,
+                             pcbnew.B_Cu if p.IsOnLayer(pcbnew.B_Cu) else pcbnew.F_Cu, VIA_D, VIA_DRILL)
                 obst.append((net, "circle", (vx, vy), VIA_D / 2))
                 vias.add((vx, vy))
                 obst.append((net, "seg", ((px, py), (vx, vy)), STUB / 2))

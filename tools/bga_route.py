@@ -37,6 +37,14 @@ def mm(v):
     return pcbnew.ToMM(v)
 
 
+def seg_dist(X, Y, a, b):
+    """Distance from every grid point (X, Y) to the segment a-b."""
+    ax, ay = a
+    vx, vy = b[0] - ax, b[1] - ay
+    t = np.clip(((X - ax) * vx + (Y - ay) * vy) / (vx * vx + vy * vy or 1e-12), 0, 1)
+    return np.hypot(X - ax - t * vx, Y - ay - t * vy)
+
+
 # Per-net face overrides. VD_HS (ball K8) is a sync, so its 22R (R34) sits at the west end of
 # the B/G row, but its ball is in the G group's rows: leaving west it lands mid-bus on F.Cu
 # (between VD_VS and VD_G7, with the B.Cu syncs under it) and every G net peeling north to the
@@ -91,11 +99,7 @@ def main():
         elif kind == "rect":
             d = np.hypot(np.maximum(np.maximum(g[0] - X, X - g[2]), 0), np.maximum(np.maximum(g[1] - Y, Y - g[3]), 0))
         else:
-            ax, ay = a
-            vx, vy = b[0] - ax, b[1] - ay
-            L2 = vx * vx + vy * vy or 1e-12
-            t = np.clip(((X - ax) * vx + (Y - ay) * vy) / L2, 0, 1)
-            d = np.hypot(X - ax - t * vx, Y - ay - t * vy)
+            d = seg_dist(X, Y, a, b)
         hit = d < r - 1e-6
         sub = owner[li][j0:j1 + 1, i0:i1 + 1]
         k = nid(net)
