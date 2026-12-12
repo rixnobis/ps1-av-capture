@@ -24,7 +24,7 @@ import pcbnew
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from route_usb import OX, OY, PCB, PLANES, V3_CHANNELS, footprints, tracks  # noqa: E402
-from bga_route import ESC_BOX, SKIRT  # noqa: E402
+from bga_route import ESC_BOX, SKIRT, seg_dist  # noqa: E402
 from build_pcb import SERIES  # noqa: E402
 
 G = 0.05
@@ -101,10 +101,7 @@ def main():
             d = np.hypot(np.maximum(np.maximum(g[0] - X, X - g[2]), 0),
                          np.maximum(np.maximum(g[1] - Y, Y - g[3]), 0))
         else:
-            (ax, ay), (bx2, by2) = g
-            vx, vy = bx2 - ax, by2 - ay
-            t = np.clip(((X - ax) * vx + (Y - ay) * vy) / (vx * vx + vy * vy or 1e-12), 0, 1)
-            d = np.hypot(X - ax - t * vx, Y - ay - t * vy)
+            d = seg_dist(X, Y, *g)
         hit = d < ext + INFL[j0:j1 + 1, i0:i1 + 1] - 1e-6
         sub = owner[li][j0:j1 + 1, i0:i1 + 1]
         k = nid(net)
@@ -226,9 +223,7 @@ def main():
             d = np.full(np.shape(X), 1e9)
             for (ax, ay), (bx2, by2) in zip(poly, poly[1:] + poly[:1]):
                 inside ^= ((ay > Y) != (by2 > Y)) & (X < (bx2 - ax) * (Y - ay) / ((by2 - ay) or 1e-12) + ax)
-                vx, vy = bx2 - ax, by2 - ay
-                t = np.clip(((X - ax) * vx + (Y - ay) * vy) / (vx * vx + vy * vy or 1e-12), 0, 1)
-                d = np.minimum(d, np.hypot(X - ax - t * vx, Y - ay - t * vy))
+                d = np.minimum(d, seg_dist(X, Y, (ax, ay), (bx2, by2)))
             h = inside | (d < r)
             for e, en in ex:
                 if en is None or en == net:
@@ -554,10 +549,7 @@ def main():
         if kind == "circle":
             d = np.hypot(X - g[0], Y - g[1])
         else:
-            (ax, ay), (bx2, by2) = g
-            vx, vy = bx2 - ax, by2 - ay
-            t = np.clip(((X - ax) * vx + (Y - ay) * vy) / (vx * vx + vy * vy or 1e-12), 0, 1)
-            d = np.hypot(X - ax - t * vx, Y - ay - t * vy)
+            d = seg_dist(X, Y, *g)
         return j0, i0, d < ext + INFL[j0:j1 + 1, i0:i1 + 1] - 1e-6
 
     def seg_ok(li, k, a, b):

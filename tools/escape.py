@@ -14,7 +14,7 @@ from pathlib import Path
 import pcbnew
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from route_usb import OX, OY, PCB, footprints, tracks  # noqa: E402
+from route_usb import OX, OY, PCB, add_stub_via, footprints, tracks  # noqa: E402
 
 VIA_D, VIA_DRILL, CLEAR, STUB = 0.45, 0.2, 0.15, 0.2
 ROWS = "ABCDEFGHJKL"
@@ -77,21 +77,7 @@ def main():
         for vx, vy in cands:
             if not via_ok(net, vx, vy):
                 continue
-            t = pcbnew.PCB_TRACK(board)
-            t.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(OX + px), pcbnew.FromMM(OY + py)))
-            t.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(OX + vx), pcbnew.FromMM(OY + vy)))
-            t.SetWidth(pcbnew.FromMM(STUB))
-            t.SetLayer(pcbnew.F_Cu)
-            t.SetNet(nets[net])
-            t.SetLocked(True)
-            board.Add(t)
-            v = pcbnew.PCB_VIA(board)
-            v.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(OX + vx), pcbnew.FromMM(OY + vy)))
-            v.SetWidth(pcbnew.FromMM(VIA_D))
-            v.SetDrill(pcbnew.FromMM(VIA_DRILL))
-            v.SetNet(nets[net])
-            v.SetLocked(True)
-            board.Add(v)
+            add_stub_via(board, nets[net], (px, py), (vx, vy), STUB, pcbnew.F_Cu, VIA_D, VIA_DRILL)
             circles.append((net, vx, vy, VIA_D / 2))
             segs.append((net, (px, py), (vx, vy), STUB / 2, pcbnew.F_Cu))
             placed.append(f"{p.GetNumber()} {net} ({vx:.1f},{vy:.1f})")

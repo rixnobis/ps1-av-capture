@@ -22,6 +22,9 @@ import pcbnew
 from pcbnew import FromMM as MM, ToMM as TOMM, VECTOR2I
 
 HAT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HAT / "tools"))
+from join_hat import class_width_fn  # noqa: E402
+
 PCB = HAT / "ps1-av-hat.kicad_pcb"
 DSN = HAT / "build" / "ps1-av-hat.dsn"
 SES = HAT / "build" / "ps1-av-hat.ses"
@@ -682,25 +685,11 @@ def prune_redundant(board):
     return removed_t, removed_v
 
 
-def class_widths():
-    import fnmatch
-    import json
-    d = json.loads(PCB.with_suffix(".kicad_pro").read_text())["net_settings"]
-    widths = {c["name"]: c["track_width"] for c in d["classes"]}
-
-    def width(net):
-        for pat in d.get("netclass_patterns", []):
-            if fnmatch.fnmatchcase(net, pat["pattern"]):
-                return widths[pat["netclass"]]
-        return widths["Default"]
-    return width
-
-
 def heal(board, ctx):
     """Freerouting necks tracks down to 75 % at pin exits. Widen each back to its class width where
     that keeps 0.15 mm clearance to everything else (tracks, vias, pads, board edge); a neck below
     the 0.1 mm floor that cannot reach its class width is widened as far as it will go (0.12, 0.1)."""
-    width = class_widths()
+    width = class_width_fn(PCB)
     tr = [t for t in board.GetTracks() if t.GetClass() == "PCB_TRACK"]
     fixed = 0
 
