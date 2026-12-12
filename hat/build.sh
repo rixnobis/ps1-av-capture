@@ -9,7 +9,7 @@ kicad-cli sch erc --format report --exit-code-violations -o build/erc.rpt ps1-av
 grep 'ERC messages' build/erc.rpt
 kicad-cli sch export netlist --format kicadxml -o build/netlist.xml ps1-av-hat.kicad_sch >/dev/null
 python3 tools/check_hat_nets.py build/netlist.xml
-python3 tools/check_hat_footprints.py build/netlist.xml 2> >(grep -v "swig/python detected" >&2)
+python3 ../tools/check_footprints.py build/netlist.xml 2> >(grep -v "swig/python detected" >&2)
 kicad-cli sch export pdf -o schematic.pdf ps1-av-hat.kicad_sch >/dev/null
 python3 tools/build_hat_pcb.py 2> >(grep -v "swig/python detected" >&2)
 mkdir -p renders
