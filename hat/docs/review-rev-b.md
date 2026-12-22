@@ -38,30 +38,60 @@ SLEA084 spacing, no B.Cu over an In2 split). Full build about 9 min, 0 unconnect
 - The 75 ohm video width (0.15 mm) is my own field solve for this 4-layer stackup; JLC's impedance solver returned no result to compare against.
 - Output bus is not length matched: the 16 data lines are 6.7 to 16.6 mm (0 to 2 vias), but VD_PCLK is 61.7 mm with 2 vias because PCLK is pinned to the other header (PF11). SLEA084 asks for short, matched traces; this is a residual.
 
-## Cost (JLC, read 2026-12-22, nothing ordered)
-Per-board catalogue parts, all fitted: $23.08. The live quote for 5 PCB + 2 assembled (Economic PCBA,
-top side, 4-layer 1.6 mm, ENIG) came to $110.21 before shipping, and its parts charge of $29.31 (2
-boards, min quantities) both LEAVE OUT U1 (TVP7002), U3 and U4 (TLV75519): all three read 0 JLC stock
-today, so JLC would not quote them. They would be consigned, or the order waits for stock. Surface
-finish drives the bare-PCB price: leaded HASL $8.00, LeadFree HASL $13.10, ENIG $25.16 (5 PCBs). ENIG
-suits the 0.5 mm HTQFP-100 and the 0.4 mm-pad USON parts; that is a review call.
+## Cost and sourcing (JLC, read live 2026-12-22, nothing ordered, nothing in cart)
+
+Bare PCB, 5 off, 4-layer 1.6 mm, this board (a promo special-offer is live):
+
+| Surface finish | 5 bare PCBs | PCBA compatibility |
+|---|---|---|
+| OSP | $8.00 | Standard PCBA only (Economic PCBA is disabled for OSP) |
+| LeadFree HASL | $13.10 | Economic or Standard |
+| ENIG | $25.10 | Economic or Standard |
+
+Choosing OSP forces Standard PCBA, which carries a Setup fee ($25.75) and a Feeders Loading fee
+($54.25) that Economic PCBA does not. So OSP is the cheapest board but the dearest assembly.
+
+Assembled quote, 2 boards, OSP + Standard PCBA, 35 of the 37 part types (U1 and U3/U4 left unplaced):
+total $129.96 = PCB $8.00 + Standard PCBA $121.96 (Setup $25.75, Stencil $8.27, Components (35 items)
+$30.46, Feeders Loading $54.25, SMT Assembly $2.73, Packaging $0.50). Assembly 3-4 days $0 (2-3 days
++$49.63). Before shipping. This does NOT yet include the three sourced parts below.
+
+The three parts JLC has no stock for (route: JLC global sourcing / parts pre-order into our library):
+- U1 TVP7002PZP (C3824085): JLC stock 0, min purchase 2; catalogue $8.92/ea. No in-stock equivalent
+  (TVP7002PZPR and TVP70025IPZPR also 0). Global sourcing is the only JLC route.
+- U3/U4 TLV75519PDBVR SOT-23-5 (C2865381): stock 0, so global sourcing; OR the X2SON TLV75519PDQNR
+  (C2865383) is in stock (706, $0.21/ea), which is a footprint change (raised, not made).
+- Standard PCBA order quantities for these (per-board count x 2 boards + JLC attrition): U1 = 2, U3/U4 = 6.
+- JLC's Self-Service quote flow does not show a global-sourcing unit price or lead time for a 0-stock
+  part (the Source column stays blank); that quote and the lead days come from the By-JLCPCB manual-match
+  / parts-preorder path, not readable without placing the pre-order inquiry.
+
+J4/J5 dev-board sockets (the BOM hole: they had no part, so neither JLC nor any quote above covers them):
+- No 3x19 2.54 mm female socket in the JLC catalogue; use three 1x19 female strips per header. Candidate
+  KH-2.54FH-1X19P-H8.5 (C2932678), 8.5 mm mating height (fits the 8-11 mm standoff), stock 2446, $0.19/ea;
+  6 strips/board x 2 = 12 strips, about $2.30 loose. Same JLC/LCSC order.
+- J4, J5 and J1 are HAND-FITTED (through-hole), not part of the JLC assembly.
+- Mounting side to VERIFY before order: the socket footprint sits on F.Cu, but the hat mounts above the
+  dev board with its sockets mating downward ("sockets on this side" is on B.SilkS), which usually puts
+  the socket body on B.Cu. Confirm the intended side and that pin-1 / column numbering is mirrored right
+  for it against the dev board U12/U13 map. This is a layout question, not changed here while under review.
 
 ## Interfaces that differ from the FX3 board, on purpose
 J1's pin order and the UYVY bus bit order are not the FX3 board's; both avoid crossings on this layout.
 The pigtail wiring and the capture firmware follow `hat/README.md`, not the FX3 project.
 
 ## Open questions for the review
-1. Surface finish: ENIG (recommended, +$17 over leaded) or LeadFree HASL?
+1. Surface finish: OSP ($8 bare, but forces Standard PCBA), LeadFree HASL ($13.10, allows Economic), or
+   ENIG ($25.10, allows Economic). ENIG suits the 0.5 mm HTQFP-100 and 0.4 mm-pad USON pads.
 2. EP vias are left open (not tented or plugged), with paste kept off them. SLMA002H prefers plugged
    vias, or a component-side solder-mask cap (via + 0.1 mm), to stop solder wicking from the EP; it
-   warns that bottom-side tenting increases voiding. Open vias with the paste
-   windowpaned off the holes is the pragmatic JLC-assembly choice; the assembler decides.
+   warns that bottom-side tenting increases voiding. Open vias with the paste windowpaned off the holes
+   is the pragmatic JLC-assembly choice; the assembler decides.
 3. CPL rotations were tuned by eye against JLC's placement preview, which could only place the in-stock
-   parts: the USON-10 ESD, the SOT-23 LDOs that are in stock, the 4x0402 arrays, the USB-C X offset,
-   and a half-turn question on U6 (TLV75533). U1, U3 and U4 were out of stock, so the preview could not
-   place them and their rotations are UNCHECKED.
-4. TLV75519 (U3/U4) in SOT-23-5 reads 0 JLC stock; a TLV75519PDQNR in X2SON is in stock. Switching is a
-   footprint change; raised here for a decision, not made.
-5. VIO18 on the dev board must be at 3.3 V before the TVP7002 leaves reset (SLES206C): either R39 fitted
-   0R, or firmware sets PWR_CTLR VIO18=3.3V first. A fit decision to settle with the order.
-6. Nothing is ordered. Order only on your go, after this review.
+   parts. U1, U3 and U4 were out of stock, so the preview could not place them and their rotations are
+   UNCHECKED; U6 (TLV75533) also wants a second look (a half-turn from its SOT-23-5 siblings).
+4. U3/U4: order SOT-23-5 via global sourcing, or switch to the in-stock X2SON TLV75519PDQNR (footprint change)?
+5. J4/J5 socket mounting side and pin-1 mirroring (see above): confirm before order.
+6. VIO18 on the dev board must be at 3.3 V before the TVP7002 leaves reset (SLES206C): R39 fitted 0R, or
+   firmware sets PWR_CTLR VIO18=3.3V first. A fit decision to settle with the order.
+7. Nothing is ordered, nothing is in the cart. Order only on your go, after this review.
