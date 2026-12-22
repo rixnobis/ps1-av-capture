@@ -61,10 +61,16 @@ The three parts JLC has no stock for (route: JLC global sourcing / parts pre-ord
   (TVP7002PZPR and TVP70025IPZPR also 0). Global sourcing is the only JLC route.
 - U3/U4 TLV75519PDBVR SOT-23-5 (C2865381): stock 0, so global sourcing; OR the X2SON TLV75519PDQNR
   (C2865383) is in stock (706, $0.21/ea), which is a footprint change (raised, not made).
-- Standard PCBA order quantities for these (per-board count x 2 boards + JLC attrition): U1 = 2, U3/U4 = 6.
-- JLC's Self-Service quote flow does not show a global-sourcing unit price or lead time for a 0-stock
-  part (the Source column stays blank); that quote and the lead days come from the By-JLCPCB manual-match
-  / parts-preorder path, not readable without placing the pre-order inquiry.
+- Listed parts-library prices (read 2026-12-22): TVP7002PZP C3824085 $8.92/ea at 1-9, min 2, full reel
+  90; TLV75519PDBVR SOT-23-5 C2865381 $0.4982 at 10-29, min 19; X2SON TLV75519PDQNR C2865383 $0.21,
+  in stock 706. TVP7002's part page reads "PCBA Type: Economic and Standard", so the chip does NOT force
+  Standard PCBA: ENIG or LeadFree HASL + Economic PCBA stays available and is cheaper than OSP+Standard.
+- Pre-order quantities for the 2-board build (per-board x 2 + attrition): U1 TVP 2, U3/U4 6 (min 19 for
+  the SOT-23-5, so a reel either way).
+- The listed pre-order price is an ESTIMATE: JLC confirms the exact price within 48 h AFTER the initial
+  pre-order payment, then refunds or refills the difference, and the lead time is quoted the same way (or
+  via Request-a-Quote). Neither the exact price nor the lead days is readable without paying the deposit,
+  which is not done here.
 
 J4/J5 dev-board sockets (the BOM hole: they had no part, so neither JLC nor any quote above covers them):
 - No 3x19 2.54 mm female socket in the JLC catalogue; use three 1x19 female strips per header. Candidate
@@ -75,6 +81,33 @@ J4/J5 dev-board sockets (the BOM hole: they had no part, so neither JLC nor any 
   dev board with its sockets mating downward ("sockets on this side" is on B.SilkS), which usually puts
   the socket body on B.Cu. Confirm the intended side and that pin-1 / column numbering is mirrored right
   for it against the dev board U12/U13 map. This is a layout question, not changed here while under review.
+
+## J4/J5 socket pin map, checked against the dev board (hand-fitted sockets)
+
+Checked every used J4/J5 pad position in the committed board against the Maker go DXF and against the
+pin-name table printed on the UNDERSIDE of the dev board (photo, 2026-12-03). 43 of 43 used pads line
+up, position error 0.000 mm; sample asymmetric pins:
+
+| Pad | Net | Dev-board pin |
+|---|---|---|
+| J4-10/11/12 | +3V3 | 3V3 column |
+| J4-16 | GND | GND column |
+| J4-30 | VD_PCLK | PF11 |
+| J4-43 | VD_HS | PA0 |
+| J5-1 | MCU_OE_N | PB12 |
+| J5-7 | VD_C0 | PD10 |
+| J5-27 | VD_Y7 | PA15 |
+
+No pin is mirrored when the hat is FACE UP and the dev board is component-side up.
+
+MOUNTING ORIENTATION, a finding, not a note: the dev board's header pins point DOWN from its
+underside (plastic and long pins below, solder joints on top). So the hat mounts UNDERNEATH the dev
+board, face up, with the J4/J5 female sockets on the hat's TOP (component) side; the stack gap is about
+11 mm (8.5 mm socket + 2.5 mm header body, catalogue, not measured). The README, stackup and bottom
+silk currently describe the hat sitting ABOVE the board with sockets on the bottom; followed literally
+(hat offered to the underside) the pinout mirrors and power lands on the wrong pins. The copper and pad
+positions are correct for the under-board build as they are; the silk text and docs need the fix. J1
+then sits on the hat's bottom (outward, away from the dev board).
 
 ## Interfaces that differ from the FX3 board, on purpose
 J1's pin order and the UYVY bus bit order are not the FX3 board's; both avoid crossings on this layout.
