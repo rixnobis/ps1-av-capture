@@ -615,6 +615,16 @@ def route():
     for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
         under.Append(MM(x), MM(y))
     rule_area(board, L4, under, "B_under_PowerPad")
+    # J1/J4/J5 are hand-soldered through-hole: thermal relief on EVERY layer (In1 included), not just F.Cu,
+    # so an iron can heat the pad. make_zone gives In1/In2/B a full connection by default; override per pad.
+    handTH = 0
+    for fp in board.GetFootprints():
+        if fp.GetReference() in ("J1", "J4", "J5"):
+            for pad in fp.Pads():
+                if pad.GetDrillSize().x > 0 and pad.GetNetname() == "GND":
+                    pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_THERMAL)
+                    handTH += 1
+    print("hand-soldered GND through-hole pads set to thermal on all layers:", handTH)
     print("GND stitching vias:", len(stitch(r, segs, vias)))
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     pcbnew.SaveBoard(str(PCB), board)

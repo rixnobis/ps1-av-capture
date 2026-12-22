@@ -308,14 +308,15 @@ def strip_silk(board):
 
 
 def add_silk(board):
-    """Board marking, run after routing (route_hat.py silk) so it is placed against the final copper.
-    The hat mounts UNDER the dev board, face up: F.Cu (top) is the socket side that mates to the board,
-    B.Cu (bottom) is the outer, visible, accessible face. So the user-facing marks (name, revision, repo,
-    the data-matrix square, the J1 pin labels) go on B.SilkS, where J1 is; the socket-side notes (sockets here, J4=U12, J5=U13) go on F.SilkS.
-    The nameplate block sits in the free column right of U1 and left of the notch (h x -60..-44.6)."""
+    """Board marking, run after routing (route_hat.py silk). The hat mounts UNDER the dev board, face up:
+    F.Cu (top) mates to the board, B.Cu (bottom) is the outer, visible, reachable face. So everything a
+    user reads (name, rev, repo, data-matrix square, J1 pin names and the cable pinout) goes on B.SilkS,
+    where J1 and the test points are; the socket-side notes (sockets here, J4=U12, J5=U13, pin 1) go on
+    F.SilkS, the face that meets the dev board."""
     grp = pcbnew.PCB_GROUP(board)
     grp.SetName(SILK_TAG)
     board.Add(grp)
+
     def text(layer, hx, hy, msg, size=0.8, bold=False, just=pcbnew.GR_TEXT_H_ALIGN_LEFT):
         t = pcbnew.PCB_TEXT(board)
         t.SetLayer(layer)
@@ -331,14 +332,13 @@ def add_silk(board):
         grp.AddItem(t)
         return t
 
-    # B.SilkS is read from below, so mirrored text is RIGHT-justified at the column's right edge
-    x_r = -45.4
-    lines = [("PS1 A/V CAPTURE", 1.0), ("HAT  rev " + REV, 1.0),
-             ("github.com/", 0.8), ("rixnobis/", 0.8), ("ps1-av-capture", 0.8), ("J1: A/V in", 0.8)]
-    hy = 85.0
-    for msg, sz in lines:
-        text(pcbnew.B_SilkS, x_r, hy, msg, sz, False, pcbnew.GR_TEXT_H_ALIGN_LEFT)
-        hy += sz + 0.75
+    # nameplate block, B.SilkS, in the open lower-middle of the visible face (right of U1, above J5).
+    # B.SilkS reads mirrored from below, so left-justified here renders left-to-right to the eye.
+    nx, hy = -62.0, 109.0
+    for msg, sz, bd in (("PS1 A/V CAPTURE", 1.0, True), ("HAT  rev " + REV, 1.0, False),
+                        ("github.com/rixnobis/", 0.7, False), ("ps1-av-capture", 0.7, False)):
+        text(pcbnew.B_SilkS, nx, hy, msg, sz, bd)
+        hy += sz + 0.7
     # 10 x 10 mm solid square for the JLC data-matrix mark
     sq = pcbnew.PCB_SHAPE(board)
     sq.SetShape(pcbnew.SHAPE_T_RECTANGLE)
@@ -350,23 +350,31 @@ def add_silk(board):
     sq.SetWidth(mm(0.15))
     board.Add(sq)
     grp.AddItem(sq)
-    # pin-1 "1" beside each header's pin 1, on both sides (pad1 = J*C + (-22.86, +2.54))
+
+    # J1 pin names on B.SilkS, read off J1's own pads so they follow the part. Odd pads carry the signals;
+    # the even pad beside each is its ground. Labels sit just inside the pad row (toward +x), one per signal.
+    j1 = board.FindFootprintByReference("J1")
+    sig = {"VIN_B": "B", "VIN_R": "R", "VIN_G": "G", "VIN_CVBS": "CV", "VIN_Y": "Y", "AIN_R": "AR", "AIN_L": "AL"}
+    for pad in j1.Pads():
+        n = sig.get(pad.GetNetname())
+        if n:
+            hx, hyp = pcbnew.ToMM(pad.GetPosition().x) - OFFX, pcbnew.ToMM(pad.GetPosition().y) - OFFY
+            text(pcbnew.B_SilkS, hx + 2.6, hyp + 0.4, n, 0.9, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
+    text(pcbnew.B_SilkS, -97.0, 107.6, "J1 A/V in", 0.9)
+
+    # pin-1 marker beside each header's pin 1, on both faces
     for jc in (J4C, J5C):
         p1x, p1y = jc[0] - 22.86, jc[1] + 2.54
         for lay in (pcbnew.B_SilkS, pcbnew.F_SilkS):
             text(lay, p1x - 1.9, p1y, "1", 1.0, True, pcbnew.GR_TEXT_H_ALIGN_CENTER)
-    # pinouts: J1 signals beside their pins (top), header power columns and bus bits (bottom)
-    for i, n in enumerate(("AL", "AR", "Y", "CV", "G", "R", "B")):
-        text(pcbnew.B_SilkS, -92.6, 93.0 + 2 * i, n, 0.8)
-    # socket-side notes on F.SilkS (the face that mates to the dev board)
-    for i, msg in enumerate(("sockets on this side", "J4 = dev board U12", "J5 = dev board U13")):
-        text(pcbnew.F_SilkS, -59.0, 98.0 + i * 1.7, msg, 0.8)
+    # header power / bus column labels on B.SilkS (the reachable face), beside the socket rows
     for col, n in ((1, "GND"), (2, "5V"), (3, "3V3"), (4, "GND")):
-        text(pcbnew.B_SilkS, COL0_X + PITCH * col, J4C[1] + PITCH + 1.75, n, 0.8, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
-    for col, n in ((0, "BUS"), (2.6, "C0-C7"), (5.2, "Y0-Y4"), (8, "Y5-7")):
-        text(pcbnew.B_SilkS, COL0_X + PITCH * col, J5C[1] - PITCH - 1.75, n, 0.8, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
-    text(pcbnew.F_SilkS, -40.0, 120.0, f"PS1 AV HAT rev {REV}", 1.0, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
-
+        text(pcbnew.B_SilkS, COL0_X + PITCH * col, J4C[1] + PITCH + 1.9, n, 0.75, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
+    for col, n in ((0, "BUS"), (2.6, "C0-7"), (5.2, "Y0-4"), (8, "Y5-7")):
+        text(pcbnew.B_SilkS, COL0_X + PITCH * col, J5C[1] - PITCH - 1.9, n, 0.75, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
+    # socket-side notes on F.SilkS (meets the dev board); mirrored view so right-justified reads correctly
+    for i, msg in enumerate(("SOCKETS THIS SIDE", "J4 = board U12", "J5 = board U13")):
+        text(pcbnew.F_SilkS, -75.0, 103.0 + i * 1.9, msg, 0.8)
 
 def add_outline(board):
     def seg(a, b):
