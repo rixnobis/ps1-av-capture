@@ -111,7 +111,6 @@ FIXED = {
     "U3": (-56.0, 82.5, 0), "U4": (-56.0, 89.0, 0),     # 1V9 LDOs
     "U5": (-48.5, 86.0, 0),                              # 3V3A LDO
     "C40": (-67.0, 80.8, 0),                             # buck input cap 2: out of the SW node corridor U2.2 -> L1.1
-    "TP1": (-67.0, 79.9, 0), "TP2": (-63.8, 79.9, 0), "TP3": (-61.3, 79.9, 0),   # MCU test points along the J4 side
 }
 FIXED.update({k: (*v, 0) for k, v in HOLES.items()})
 # Hand placement by what a part connects to (references move when the schematic does):
@@ -222,8 +221,8 @@ def read_netlist():
 
 
 def on_back(fpid):
-    """Parts on the underside: the AV header (cable from below) and the test points (the top faces the dev board)."""
-    return "PHDSS" in fpid or "TestPoint" in fpid
+    """Parts on the underside: the AV header (cable from below)."""
+    return "PHDSS" in fpid
 
 
 def load_fp(fpid):
@@ -336,7 +335,7 @@ def add_silk(board):
     # B.SilkS reads mirrored from below, so left-justified here renders left-to-right to the eye.
     nx, hy = -62.0, 109.0
     for msg, sz, bd in (("PS1 A/V CAPTURE", 1.0, True), ("HAT  rev " + REV, 1.0, False),
-                        ("github.com/rixnobis/", 0.7, False), ("ps1-av-capture", 0.7, False)):
+                        ("github.com/rixnobis/", 0.8, False), ("ps1-av-capture", 0.8, False)):
         text(pcbnew.B_SilkS, nx, hy, msg, sz, bd)
         hy += sz + 0.7
     # 10 x 10 mm solid square for the JLC data-matrix mark
@@ -359,8 +358,10 @@ def add_silk(board):
         n = sig.get(pad.GetNetname())
         if n:
             hx, hyp = pcbnew.ToMM(pad.GetPosition().x) - OFFX, pcbnew.ToMM(pad.GetPosition().y) - OFFY
-            text(pcbnew.B_SilkS, hx + 2.6, hyp + 0.4, n, 0.9, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
-    text(pcbnew.B_SilkS, -97.0, 107.6, "J1 A/V in", 0.9)
+            text(pcbnew.B_SilkS, hx + 2.6, hyp, n, 0.9, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
+    j1.Reference().SetLayer(pcbnew.B_Fab)            # the title below names it; the default spot is on the CV label
+    text(pcbnew.B_SilkS, -95.0, 109.2, "J1 A/V IN", 0.9, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
+    text(pcbnew.B_SilkS, -95.0, 110.7, "outer row GND", 0.8, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
 
     # pin-1 marker beside each header's pin 1, on both faces
     for jc in (J4C, J5C):
@@ -369,12 +370,12 @@ def add_silk(board):
             text(lay, p1x - 1.9, p1y, "1", 1.0, True, pcbnew.GR_TEXT_H_ALIGN_CENTER)
     # header power / bus column labels on B.SilkS (the reachable face), beside the socket rows
     for col, n in ((1, "GND"), (2, "5V"), (3, "3V3"), (4, "GND")):
-        text(pcbnew.B_SilkS, COL0_X + PITCH * col, J4C[1] + PITCH + 1.9, n, 0.75, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
+        text(pcbnew.B_SilkS, COL0_X + PITCH * col, J4C[1] + PITCH + 1.9, n, 0.8, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
     for col, n in ((0, "BUS"), (2.6, "C0-7"), (5.2, "Y0-4"), (8, "Y5-7")):
-        text(pcbnew.B_SilkS, COL0_X + PITCH * col, J5C[1] - PITCH - 1.9, n, 0.75, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
-    # socket-side notes on F.SilkS (meets the dev board); mirrored view so right-justified reads correctly
+        text(pcbnew.B_SilkS, COL0_X + PITCH * col, J5C[1] - PITCH - 1.9, n, 0.8, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
+    # socket-side notes on F.SilkS (meets the dev board), in the free column between U1 and the notch
     for i, msg in enumerate(("SOCKETS THIS SIDE", "J4 = board U12", "J5 = board U13")):
-        text(pcbnew.F_SilkS, -75.0, 103.0 + i * 1.9, msg, 0.8)
+        text(pcbnew.F_SilkS, -58.5, 98.0 + i * 1.9, msg, 0.8)
 
 def add_outline(board):
     def seg(a, b):
@@ -545,7 +546,7 @@ def main():
         boxes[r] = body
     for r in HOLES:
         put(r, *FIXED[r][:2], 0, margin=0.3)
-    for r in ("U1", "J1", "U6", "X2", "D3", "U7", "U2", "L1", "U3", "U4", "U5", "C40", "TP1", "TP2", "TP3"):
+    for r in ("U1", "J1", "U6", "X2", "D3", "U7", "U2", "L1", "U3", "U4", "U5", "C40"):
         put(r, *FIXED[r], ring=0.1 if r == "U1" else 0.0)
     for r, (x, y, a) in FIXED.items():
         assert in_outline(boxes[r], 0.0) or r in HOLES or r in ("J4", "J5"), ("outside outline", r, boxes[r])

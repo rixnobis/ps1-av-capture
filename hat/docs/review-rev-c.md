@@ -1,37 +1,60 @@
 # Rev C review notes
 
 Rev C drops all USB from the hat and brings the line audio in through a TI PCM1860 ADC over I2S, so sound
-leaves on the same USB 3 cable as the video. The TVP7002 and the whole video path are rev B's, untouched.
+leaves on the same USB 3 cable as the video. The TVP7002 and the video routing are rev B's.
 
-## Audio ADC: why the PCM1860, and why 3.3 V suits the PS1
+## Audio ADC: PCM1860
 
-- The first plan was the PCM1808, whose analog supply (VCC) is 4.5-5.5 V. The dev board gives +5 V through
-  a header after its own regulator, so holding 4.5 V under load was an open question. The PCM1860 runs its
-  analog, digital and I/O rails all at 3.0-3.6 V (SLAS831D 7.3), so it drops straight onto the board's +3V3
-  and the question goes away. AVDD is taken from the clean +3V3A analog LDO through a ferrite bead.
-- Full-scale input is 2.1 Vrms single-ended (SLAS831D). The PS1's line audio on the multi-out is nominally
-  around 2 Vpp (~0.7 Vrms), well inside 2.1 Vrms, so no attenuator or gain stage is needed: the signal is
-  AC-coupled straight into VINL1/VINR1 at 0 dB (MD6:MD5:MD2 = 000). The pins self-bias to AVDD/2.
-- Hardware-controlled master mode: MD1:MD0 = 01 (512 fs), MD4 low (I2S), MD3 low (FIR). SCKI is fed from a
-  24.576 MHz oscillator; 512 x 48 kHz = 24.576 MHz, so the ADC clocks itself and masters BCK/LRCK to the MCU.
+- The first candidate, the PCM1808, needs 4.5-5.5 V on VCC, and the dev board's 5 V header rail has not been
+  measured under load. Every PCM1860 supply is 3.0-3.6 V (SLAS831D 7.3), so that question goes away. AVDD
+  comes from the hat's own 3.3 V analog LDO (+3V3A) through a ferrite bead.
+- Full-scale input is 2.1 Vrms single-ended, which is 5.9 Vpp (SLAS831D 7.5), from a 3.3 V supply. Rev B's
+  codec reached full scale at 2.6 Vpp after its divider, so this input has 7 dB more room and no divider.
+- The PS1's line level has NOT been measured. That it stays under 5.9 Vpp is an expectation. Measure it at the
+  multi-out with a full-scale tone before ordering. If it is too high, R21 and R22 (100R in series with the
+  inputs) are where a divider goes.
+- Hardware-controlled master mode: MD1:MD0 = 01 (512 fs), MD4 low (I2S), MD3 low (FIR), MD6:MD5:MD2 = 000
+  (VINL1/VINR1 at 0 dB). SCKI comes from a 24.576 MHz oscillator, 512 x 48 kHz.
 
-## Decoupling, against SLAS831D Figure 64 and Table 25
+## Decoupling and grounds, against SLAS831D Table 25, Figure 64 and section 12
 
-- AVDD (pin 8): 0.1 uF + 10 uF to AGND, fed through the bead. DVDD (13) and IOVDD (14): 0.1 uF + 10 uF each
-  to DGND on +3V3. LDO (11, internal 1.8 V core reg): 0.1 uF + 10 uF to DGND. VREF (6): 1 uF to AGND. These
-  match the datasheet's recommended set. AGND and DGND join the board's single ground plane at the part.
+Distances are pad centre to pin centre, all on the ADC's own layer.
+
+| Pin | Datasheet | Fitted | Distance |
+|---|---|---|---|
+| AVDD (8) | 0.1 uF + 10 uF | C52 100n, C51 10u, behind bead FB4 | 2.1, 1.8 mm |
+| DVDD (13), IOVDD (14) | 0.1 uF + 10 uF on DVDD | C57 100n, C56 10u, shared by both pins | 1.9, 2.9 mm |
+| LDO (11) | 0.1 uF + 10 uF (pin table) | C55 100n, C54 10u | 1.9, 3.9 mm |
+| VREF (6) | 1 uF (pin table), 2.2 uF (Figure 64) | C53 1u | 1.8 mm |
+
+DVDD and IOVDD are neighbouring pins on the same rail and share one pair of capacitors. AGND and DGND go to
+the one ground plane, as section 12.1.1 asks.
 
 ## Buck and oscillator proximity
 
-- The TPS563201 buck (U2, inductor L1, switch node) sits about 11 mm from the PCM1860, on the far side of it
-  from the analog inputs: VINL1/VINR1 are on the ADC's J1 side (west), the buck is east. The solid In1 ground
-  plane runs between the switch-node copper (F.Cu) and everything else. The buck loop is hand-routed and tight
-  (SW -> L -> out kept short), so moving it was judged not worth disturbing that loop; the distance plus the
-  plane is the mitigation. The 24.576 MHz oscillator sits next to SCKI with a 22 R series source and its own
-  bead-fed supply. If bench measurement later shows buck noise in the audio, the buck is the thing to move.
+The datasheet gives no distances. It asks for analog traces away from digital ones, digital return currents
+away from AGND and the inputs, and one shared ground plane.
+
+- The buck chip U2 is 6.0 mm from the ADC and its inductor L1 is 11.5 mm (courtyard to courtyard). Both are at
+  the digital end of the ADC (pins 15 and 16).
+- The switch node's nearest pad is 15 mm from the inputs in use (pins 3, 4), 14 mm from VREF and 13 mm from AVDD.
+- The 24.576 MHz oscillator is 1.1 mm from the ADC, at its clock input (pin 15), also the digital end.
+- The inputs, VREF and AVDD face J1, so the audio traces run away from the buck and the oscillator.
+
+The buck stays where it is: moving it means re-routing the rev B power section. Its noise in the audio has not
+been measured. If it shows up on the first board, the buck is the part to move.
 
 ## Hand-soldered pads
 
-- J1, J4 and J5 are through-hole and hand-soldered (128 socket/header pins a board). Every ground pad on them
-  now has thermal-relief spokes on ALL copper layers, In1 included, not just F.Cu, so an iron can bring the
-  pad up to temperature. Confirmed on the In1 gerber.
+J1, J4 and J5 are through-hole and soldered by hand, 128 pins a board. Every ground pad on them has thermal
+spokes, three or four a layer, on all four copper layers, counted on the gerbers. The one exception is J4 pin 15: it
+has none on the bottom, where it does not touch the fill at all.
+
+The supply pins J4 7 to 12 (+5V and +3V3) have no spokes. They sit on inner strips 1.2 mm wide, narrower than the
+1.65 mm pad, so they solder like a pad on a wide track. Spokes there would cut the strip and put the whole rail through
+0.25 mm of copper.
+
+## Test points
+
+Rev B's test points on RDNE, WRNF and AF# are gone. On the underside their vias cut a 13.8 mm2 hole in the In1
+ground plane between the J4 pins. Probe those nets on J4's own solder joints: 18, 20 and 24.

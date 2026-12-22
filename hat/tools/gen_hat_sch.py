@@ -219,7 +219,7 @@ SB.audio_i2s_sheet(BOARD, ADC)
 # Pin -> CH32H417 port, as wired by the Maker go CH32H417QEU6 headers. Pins not listed are open.
 # Column-wise numbering: column k holds pins 3k-2, 3k-1, 3k.
 #   J4 (U12): 1-3 DCDC_VIN (unused)  4-6,13-16 GND  7-9 +5V  10-12 +3V3
-#     17 MCU_RD_N  PB11     18 MCU_RDNE PB10     20 MCU_WRNF PE14     24 MCU_AF_N PE10
+#     17 MCU_RD_N  PB11     open: 18 RDNE PB10, 20 WRNF PE14, 24 AF# PE10
 #     28 I2C_SDA   PF13     29 I2C_SCL  PF12     30 VD_PCLK  PF11
 #     43 VD_HS     PA0      42 VD_VS    PA1      41 VD_FID   PA2      40 VD_SOG   PA3
 #     39 TVP_RESETn PA4     38 CAP_EN_N PA5
@@ -232,7 +232,7 @@ SB.audio_i2s_sheet(BOARD, ADC)
 #     19 VD_Y4 PC9   25 VD_Y5 PA13  26 VD_Y6 PA14  27 VD_Y7 PA15
 J4_NETS = {1: None, 2: None, 3: None, 4: "GND", 5: "GND", 6: "GND", 7: "+5V", 8: "+5V", 9: "+5V",
            10: "+3V3", 11: "+3V3", 12: "+3V3", 13: "GND", 14: "GND", 15: "GND", 16: "GND",
-           17: "MCU_RD_N", 18: "MCU_RDNE", 20: "MCU_WRNF", 24: "MCU_AF_N",
+           17: "MCU_RD_N",
            28: "I2C_SDA", 29: "I2C_SCL", 30: "VD_PCLK", 43: "VD_HS", 42: "VD_VS", 41: "VD_FID",
            40: "VD_SOG", 39: "TVP_RESETn", 38: "CAP_EN_N",
            54: "SAI_SD", 52: "SAI_SCK", 51: "SAI_FS", 36: "SAI_FS"}
@@ -260,11 +260,9 @@ res("mcu", "0", "CAP_QUAL", "+3V3")
 res("mcu", "0", "VD_HS", "CAP_QUAL", dnp=True)
 res("mcu", "0", "UHSIF_CS_N", "UHSIF_WR_N")
 heading("mcu", "MCU_OE_N and MCU_RD_N: 1k pull-ups to +3V3 (the board loads OE# with an LED to VDDIO). "
-        "MCU_RDNE, MCU_WRNF, MCU_AF_N: test points only.")
+        "RDNE, WRNF and AF# are not used; probe them at the J4 solder joints 18, 20 and 24.")
 res("mcu", "1k", "MCU_OE_N", "+3V3")
 res("mcu", "1k", "MCU_RD_N", "+3V3")
-for n in ("MCU_RDNE", "MCU_WRNF", "MCU_AF_N"):
-    put("mcu", stk("Connector", "TestPoint"), "TP", n, {1: n}, "TP")
 
 # ================================================================ power flags, write
 BOARD.write(ROOT, "ps1-av-hat.kicad_sch", "ps1-av-hat: one-channel PS1 RGB + audio hat for CH32H417",

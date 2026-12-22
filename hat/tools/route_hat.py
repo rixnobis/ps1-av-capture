@@ -14,6 +14,7 @@ import os
 import json
 import fnmatch
 import math
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -460,14 +461,14 @@ def make_zone(board, layer, net, poly, prio, name):
     return z
 
 
-def rule_area(board, layer, poly, name):
+def rule_area(board, layer, poly, name, fill_only=False):
     rz = pcbnew.ZONE(board)
     rz.SetIsRuleArea(True)
-    rz.SetDoNotAllowTracks(True)
+    rz.SetDoNotAllowTracks(not fill_only)
     rz.SetDoNotAllowVias(False)
     rz.SetDoNotAllowPads(False)
     rz.SetDoNotAllowFootprints(False)
-    rz.SetDoNotAllowZoneFills(False)
+    rz.SetDoNotAllowZoneFills(fill_only)
     rz.SetLayer(layer)
     rz.SetOutline(poly)
     poly.thisown = 0
@@ -616,7 +617,9 @@ def route():
         under.Append(MM(x), MM(y))
     rule_area(board, L4, under, "B_under_PowerPad")
     # J1/J4/J5 are hand-soldered through-hole: thermal relief on EVERY layer (In1 included), not just F.Cu,
-    # so an iron can heat the pad. make_zone gives In1/In2/B a full connection by default; override per pad.
+    # so an iron can heat the pad: make_zone gives In1/In2/B a full
+    # connection by default; override per pad. The supply pins J4.7-12 stay joined to their In2 strips: a strip is 1.2 mm
+    # wide, narrower than the pad, so relief would cut it and send the rail through 0.25 mm spokes.
     handTH = 0
     for fp in board.GetFootprints():
         if fp.GetReference() in ("J1", "J4", "J5"):
@@ -628,18 +631,43 @@ def route():
     print("GND stitching vias:", len(stitch(r, segs, vias)))
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     pcbnew.SaveBoard(str(PCB), board)
-    # a GND pad the fill reaches with a single spoke is already on the plane through its own via: leave it at that
+    # A surface GND pad the fill reaches with a single spoke is already on the plane through its own via: leave it at
+    # that. A through-hole pad is on the plane through its barrel: where its spokes end on a scrap of fill that touches
+    # nothing else, the fill of that layer stays off the pad.
     rpt = BUILD / "starved.json"
     subprocess.run(["kicad-cli", "pcb", "drc", "--format", "json", "-o", str(rpt), str(PCB)], check=True, capture_output=True)
-    ids = {i["uuid"] for v in json.loads(rpt.read_text())["violations"] if v["type"] == "starved_thermal" for i in v["items"]}
-    if ids:
-        board = pcbnew.LoadBoard(str(PCB))
-        hit = [p for fp in board.GetFootprints() for p in fp.Pads() if p.m_Uuid.AsString() in ids]
-        for p in hit:
+    ids = {(i["uuid"], re.search(r"layer ([\w.]+)", v["description"])[1])
+           for v in json.loads(rpt.read_text())["violations"] if v["type"] == "starved_thermal" for i in v["items"]}
+    pads = {p.m_Uuid.AsString() for fp in board.GetFootprints() for p in fp.Pads()}
+    hit = sorted(f"{u}@{layer}" for u, layer in ids if u in pads)
+    if hit:
+        # in a process of its own: a second LoadBoard here would fill without the .kicad_dru rules
+        subprocess.run([sys.executable, __file__, "starved", *hit], check=True)
+
+
+def starved():
+    """Take the pads named on the command line off the fill and fill again."""
+    board = pcbnew.LoadBoard(str(PCB))
+    pads = {p.m_Uuid.AsString(): p for fp in board.GetFootprints() for p in fp.Pads()}
+    for arg in sys.argv[2:]:
+        u, layer = arg.split("@")
+        p = pads[u]
+        name = f"{p.GetParentFootprint().GetReference()}.{p.GetNumber()}"
+        if p.GetDrillSize().x == 0:
             p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_NONE)
-        print("starved GND pads left to their own via:", [f"{p.GetParentFootprint().GetReference()}.{p.GetNumber()}" for p in hit])
-        pcbnew.ZONE_FILLER(board).Fill(board.Zones())
-        pcbnew.SaveBoard(str(PCB), board)
+            print("starved GND pad left to its own via:", name)
+            continue
+        assert p.GetNetname() == "GND", f"{name} {p.GetNetname()} starved on {layer}: a supply pin needs its fill"
+        c, rad = p.GetPosition(), max(p.GetSize().x, p.GetSize().y) / 2 + MM(0.35)
+        disc = pcbnew.SHAPE_POLY_SET()
+        disc.NewOutline()
+        for k in range(32):
+            a = 2 * math.pi * k / 32
+            disc.Append(int(c.x + rad * math.cos(a)), int(c.y + rad * math.sin(a)))
+        rule_area(board, board.GetLayerID(layer), disc, f"no_fill_{name}_{layer}", fill_only=True)
+        print(f"starved through-hole GND pad off the {layer} fill:", name)
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    pcbnew.SaveBoard(str(PCB), board)
 
 
 def silk():
@@ -656,4 +684,4 @@ def silk():
 
 
 if __name__ == "__main__":
-    {"silk": silk, "route": route}[sys.argv[1]]()
+    {"silk": silk, "route": route, "starved": starved}[sys.argv[1]]()

@@ -23,8 +23,8 @@ UHSIF D0-D7 carry chroma and D8-D15 luma, so 16-bit words land in memory as UYVY
   notched between two ears; the ears carry the two right-hand mounting holes.
 - All four M3 holes of the dev board fall inside the hat outline (H1-H4 match them, 3.2 mm).
   Use standoffs of the socket-stack height; the sockets are not the only support.
-- J1 (the AV pigtail header) is on the underside and the cable plugs in from below. The three MCU test
-  points are there too. The power LED is at the left edge, so it shows from the side.
+- J1 (the AV pigtail header) is on the underside and the cable plugs in from below. The unused
+  UHSIF flags RDNE, WRNF and AF# can be probed there, on the J4 solder joints 18, 20 and 24. The power LED is at the left edge, so it shows from the side.
 - The underside silkscreen carries the board name and the J1 signal names; the top one says which socket is
   which.
 
