@@ -80,8 +80,11 @@ def main(path):
         print(f"  {n:9s} {ln[n]:5.1f} mm of copper (termination and ESD branches included), vias {via[n]}, widths {sorted({round(T(t.GetWidth()), 3) for t in trk if t.GetNetname() == n})}")
     cx, cy = T(b.FindFootprintByReference("U1").GetX()), T(b.FindFootprintByReference("U1").GetY())
 
+    def in_fan(x, y):
+        return max(abs(x - cx), abs(y - cy)) < 8.5 + 3.5
+
     def fan(t):
-        return all(max(abs(T(q.x) - cx), abs(T(q.y) - cy)) < 8.5 + 3.5 for q in (t.GetStart(), t.GetEnd()))
+        return all(in_fan(T(q.x), T(q.y)) for q in (t.GetStart(), t.GetEnd()))
 
     supply = {"GND", "+3V3", "+5V", "+2V5", "+3V3A", "+1V9D", "+1V9A", "TVP_AVDD", "TVP_PLLVDD", "OSC_VDD", "AUD_AVDD", "AUD_OSC_VDD"}
 
@@ -103,7 +106,7 @@ def main(path):
                 for i in range(k):
                     f = (i + 0.5) / k
                     x, y = x0 + (x1 - x0) * f, y0 + (y1 - y0) * f
-                    if any(math.hypot(x - a, y - b) < 1.5 for a, b in pp):
+                    if in_fan(x, y) or any(math.hypot(x - a, y - b) < 1.5 for a, b in pp):
                         continue
                     total += L / k
                     s = min(((_pd((x, y), (T(o.GetStart().x), T(o.GetStart().y)), (T(o.GetEnd().x), T(o.GetEnd().y))) - T(o.GetWidth() + t.GetWidth()) / 2, o.GetNetname()) for o in others), default=(99, "-"))

@@ -104,10 +104,10 @@ No pin is mirrored when the hat is FACE UP and the dev board is component-side u
 MOUNTING ORIENTATION, a finding, not a note: the dev board's header pins point DOWN from its
 underside (plastic and long pins below, solder joints on top). So the hat mounts UNDERNEATH the dev
 board, face up, with the J4/J5 female sockets on the hat's TOP (component) side; the stack gap is
-not measured (design value 8.5 mm, the socket height; the header body can only add to it). The README, stackup and bottom
-silk currently describe the hat sitting ABOVE the board with sockets on the bottom; followed literally
+not measured (design value 8.5 mm, the socket height; the header body can only add to it). The rev B README, stackup and
+bottom silk described the hat sitting ABOVE the board with sockets on the bottom; followed literally
 (hat offered to the underside) the pinout mirrors and power lands on the wrong pins. The copper and pad
-positions are correct for the under-board build as they are; the silk text and docs need the fix. J1
+positions are correct for the under-board build as they are; rev C fixes the silk text and docs. J1
 then sits on the hat's bottom (outward, away from the dev board).
 
 ## Interfaces that differ from the FX3 board, on purpose
