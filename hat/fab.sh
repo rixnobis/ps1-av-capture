@@ -8,6 +8,7 @@ kicad-cli pcb export gerbers --layers F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,F.Mask,B.M
   --subtract-soldermask -o build/fab/g/ ps1-av-hat.kicad_pcb >/dev/null
 kicad-cli pcb export drill --format excellon --excellon-separate-th -o build/fab/g/ ps1-av-hat.kicad_pcb >/dev/null
 (cd build/fab/g && zip -qX ../ps1-av-hat-gerbers.zip ./*)
+mkdir -p fab && cp build/fab/ps1-av-hat-gerbers.zip fab/ps1-av-hat-gerbers.zip   # tracked copy for the PR, always from this board
 kicad-cli pcb export pos --format csv --units mm --side front --exclude-dnp -o build/fab/pos.csv ps1-av-hat.kicad_pcb >/dev/null
 python3 - <<'P'
 import csv, collections, xml.etree.ElementTree as ET
