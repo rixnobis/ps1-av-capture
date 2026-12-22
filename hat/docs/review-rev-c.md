@@ -13,6 +13,9 @@ leaves on the same USB 3 cable as the video. The TVP7002 and the video routing a
 - The PS1's line level has NOT been measured. That it stays under 5.9 Vpp is an expectation. Measure it at the
   multi-out with a full-scale tone before ordering. If it is too high, R21 and R22 (100R in series with the
   inputs) are where a divider goes.
+- ESD on the audio inputs is one bidirectional part per channel (PESD5V0U1BL, 5 V both ways), in front of the
+  coupling capacitors. Rev B's TPD4E05U06 conducts one way at about -0.6 V. On the PCM1860's biased input it would
+  have clipped anything above about 4.5 Vpp, short of the 5.9 Vpp range.
 - Hardware-controlled master mode: MD1:MD0 = 01 (512 fs), MD4 low (I2S), MD3 low (FIR), MD6:MD5:MD2 = 000
   (VINL1/VINR1 at 0 dB). SCKI comes from a 24.576 MHz oscillator, 512 x 48 kHz.
 
@@ -47,8 +50,7 @@ been measured. If it shows up on the first board, the buck is the part to move.
 ## Hand-soldered pads
 
 J1, J4 and J5 are through-hole and soldered by hand, 128 pins a board. Every ground pad on them has thermal
-spokes, three or four a layer, on all four copper layers, counted on the gerbers. The one exception is J4 pin 15: it
-has none on the bottom, where it does not touch the fill at all.
+spokes, three or four a layer, on all four copper layers, counted on the gerbers.
 
 The supply pins J4 7 to 12 (+5V and +3V3) have no spokes. They sit on inner strips 1.2 mm wide, narrower than the
 1.65 mm pad, so they solder like a pad on a wide track. Spokes there would cut the strip and put the whole rail through

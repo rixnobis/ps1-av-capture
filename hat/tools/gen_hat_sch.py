@@ -82,6 +82,7 @@ FP = {
     "OSC3225": "Oscillator:Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm",
     "SOIC8": "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm",
     "USON10": "Package_SON:USON-10_2.5x1.0mm_P0.5mm",
+    "TVS1006": "Diode_SMD:D_SOD-882",
     "LED0603": "LED_SMD:LED_0603_1608Metric",
     "LED1615RGB": "ps1-av-capture:LED-ARRAY-SMD_4P-L1.6-W1.5-BR_XL-1615RGBC-RF",
     "JTAG": "Connector_PinHeader_1.27mm:PinHeader_2x05_P1.27mm_Vertical_SMD",
@@ -131,8 +132,7 @@ SB.input_sheet(BOARD, "the FX3 project docs/design.md",
                # flow-through: the clamp's NC pads 10, 9, 7, 6 carry on the channel opposite, so each trace runs
                # straight under the part instead of around it
                esd=({1: "VIN_G", 10: "VIN_G", 2: "VIN_R", 9: "VIN_R", 4: "VIN_B", 7: "VIN_B", 5: None},
-                    {1: "AIN_L_C", 10: "AIN_L_C", 2: "AIN_R_C", 9: "AIN_R_C", 4: "VIN_Y", 7: "VIN_Y",
-                     5: "VIN_CVBS", 6: "VIN_CVBS"}))
+                    {1: None, 2: None, 4: "VIN_Y", 7: "VIN_Y", 5: "VIN_CVBS", 6: "VIN_CVBS"}), audio_tvs=True)
 
 # ================================================================ TVP7002 sheet
 # Only G[9:2] (Y) and B[9:2] (C) are used; R[9:2] and all bits below 2 are left open.

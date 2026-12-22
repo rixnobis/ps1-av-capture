@@ -199,7 +199,7 @@ INPUT_ESD = ({1: "VIN_R", 2: "VIN_G", 4: "VIN_B", 5: "VIN_CVBS"},
              {1: "VIN_Y", 2: "AIN_L_C", 4: "AIN_R_C", 5: None})
 
 
-def input_sheet(b, pinout, j1=INPUT_J1, esd=INPUT_ESD):
+def input_sheet(b, pinout, j1=INPUT_J1, esd=INPUT_ESD, audio_tvs=False):
     """pinout: where the multi-out pinout is documented, as seen from this board. j1: signals on J1's odd
     pins, in order; esd: the channel nets of the two clamps. Both follow the layout, so each board has its own."""
     b.heading("input", "PS1 AV multi-out via a short pigtail to a multi-AV male plug (pinout in "
@@ -215,7 +215,12 @@ def input_sheet(b, pinout, j1=INPUT_J1, esd=INPUT_ESD):
           {3: "GND", 8: "GND", 6: None, 7: None, 9: None, 10: None, **esd[0]}, "USON10", lcsc="C138714")
     b.put("input", stk("Power_Protection", "TPD4E05U06DQA"), "D", "TPD4E05U06DQAR",
           {3: "GND", 8: "GND", 6: None, 7: None, 9: None, 10: None, **esd[1]}, "USON10", lcsc="C138714",
-          note="Audio channels sit after the coupling cap, where the signal rides on VCOM")
+          note=None if audio_tvs else "Audio channels sit after the coupling cap, where the signal rides on VCOM")
+    if audio_tvs:
+        b.heading("input", "Audio ESD before the coupling caps. The parts are bidirectional: a one-way clamp conducts at "
+                  "about -0.6 V, and a full-scale input swings to -3 V here.")
+        for ch in ("L", "R"):
+            b.put("input", stk("Device", "D_TVS"), "D", "PESD5V0U1BL", {1: f"AIN_{ch}", 2: "GND"}, "TVS1006", lcsc="C85389")
     b.cap("input", "100n", "VIN_R", "TVP_RIN1")
     b.cap("input", "100n", "VIN_G", "TVP_GIN1")
     b.cap("input", "100n", "VIN_B", "TVP_BIN1")

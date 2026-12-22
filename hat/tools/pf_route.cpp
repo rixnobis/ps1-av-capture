@@ -193,7 +193,7 @@ static bool routeNet(Net &n) {
         static vector<uint8_t> isT; if (isT.empty()) isT.assign(size_t(N) * NL, 0);
         vector<size_t> tset;
         if (n.kind != 2) for (size_t j = 0; j < n.t[tgt].cells.size(); j++) { auto &c = n.t[tgt].cells[j]; size_t k = size_t(cellOf(c[1], c[2])) * NL + c[0]; isT[k] = 1; treeMask[k] |= 0; tset.push_back(k); }
-        for (auto &s : tree) { size_t k = sid(s.L, cellOf(s.x, s.y), 8); S[k].g = 0; S[k].e = gE; S[k].p = -1; pq.push({float(heur(s.x, s.y)), uint32_t(k)}); }
+        for (auto &s : tree) { if (n.cls[s.L] < 0 || !stat_ok(n, s.L, n.cls[s.L], cellOf(s.x, s.y))) continue; size_t k = sid(s.L, cellOf(s.x, s.y), 8); S[k].g = 0; S[k].e = gE; S[k].p = -1; pq.push({float(heur(s.x, s.y)), uint32_t(k)}); }
         // vias of this net already in the tree let it leave on any routable layer
         size_t found = SIZE_MAX; long exp = 0;
         while (!pq.empty()) {

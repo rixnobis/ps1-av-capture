@@ -104,7 +104,7 @@ FIXED = {
                                   # the edge side: every signal lands on the hole it had in rev B
     "U6": (-83.0, 85.0, 90),      # PCM1860: pins 1-15 along the bottom, inputs at J1's end; I2S pins at the top towards J4
     "X2": (-75.95, 85.05, 270),    # 24.576 MHz, beside SCKI (pin 15)
-    "D3": (-100.2, 84.0, 90),     # power LED at the left edge, visible from the side under the dev board
+    "D5": (-100.2, 84.0, 90),     # power LED at the left edge, visible from the side under the dev board
     "U7": (-88.0, 118.0, 0),      # 74LVC1G08 next to J5 pins 1-3
     "U2": (-72.0, 84.0, 0),       # buck, under J4 pins 7-9 (+5V), far from the analog input side
     "L1": (-65.0, 84.0, 0),
@@ -188,7 +188,9 @@ HAND = [
     ("R", "10k", "AUD_INT", (-82.85, 79.5, 90)),
     ("R", "1k", "PWR_LED_K", (-98.6, 84.0, 90)),
     # ESD beside the pigtail header, channels in header order
-    ("D", None, "AIN_L_C,AIN_R_C", (-89.5, 96.6, 0)),
+    ("D", None, "-,-,GND,VIN_Y", (-89.5, 96.6, 0)),
+    ("D", None, "AIN_L", (-94.6, 91.5, 90)),
+    ("D", None, "AIN_R", (-94.3, 95.1, 0)),
     ("D", None, "VIN_G,VIN_R", (-89.5, 102.3, 0)),
     ("C", "10u", "AIN_L", (-91.6, 92.45, 0)),
     ("C", "10u", "AIN_R", (-91.6, 94.0, 0)),
@@ -546,7 +548,7 @@ def main():
         boxes[r] = body
     for r in HOLES:
         put(r, *FIXED[r][:2], 0, margin=0.3)
-    for r in ("U1", "J1", "U6", "X2", "D3", "U7", "U2", "L1", "U3", "U4", "U5", "C40"):
+    for r in ("U1", "J1", "U6", "X2", "D5", "U7", "U2", "L1", "U3", "U4", "U5", "C40"):
         put(r, *FIXED[r], ring=0.1 if r == "U1" else 0.0)
     for r, (x, y, a) in FIXED.items():
         assert in_outline(boxes[r], 0.0) or r in HOLES or r in ("J4", "J5"), ("outside outline", r, boxes[r])
@@ -572,7 +574,7 @@ def main():
         want = nl.split(",") if nl else []
         ref = next((r for r in sorted(comps, key=lambda r: (len(r), r)) if r not in where and
                     r.rstrip("0123456789") == pre and (val is None or comps[r]["value"] == val) and sheet in comps[r]["sheet"] and
-                    all(pads.get((r, str(i + 1))) == n for i, n in enumerate(want))), None)
+                    all(n == "-" or pads.get((r, str(i + 1))) == n for i, n in enumerate(want))), None)
         assert ref, ("no part for", pre, val, nets_)
         g0 = geom(comps[ref]["footprint"], a)
         box = (x + g0[0], y + g0[1], x + g0[2], y + g0[3])
