@@ -102,6 +102,13 @@ DIRS = [(1, 0), (-1, 0), (0, 1), (0, -1), (0.7071, 0.7071), (0.7071, -0.7071),
         (-0.7071, 0.7071), (-0.7071, -0.7071)]
 
 
+def seg_dist(q, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    l2 = dx * dx + dy * dy
+    t = max(0.0, min(1.0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2)) if l2 else 0.0
+    return math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy)
+
+
 class Route:
     """Board plus the fixed copper laid before the router runs."""
 
@@ -124,7 +131,48 @@ class Route:
         self.kept = {n for n, xy in old["pads"].items() if now.get(n) == {tuple(q) for q in xy}}
         self.keep_segs = [(n, L, w, (a, b), (c, d)) for n, L, w, a, b, c, d in old["segs"] if n in self.kept]
         self.keep_vias = [(n, x, y) for n, x, y in old["vias"] if n in self.kept]
+        # +3V3 and +3V3A gained loads: their rev B tree stays, without branches to pads that are gone, and the
+        # router only joins the new pads to it. self.tree: net -> (cells to join, pads already on it)
+        self.tree = {}
+        for net in ("+3V3", "+3V3A"):
+            here = now[net] & {tuple(q) for q in old["pads"][net]}
+            segs = [(L, w, (a, b), (c, d)) for n, L, w, a, b, c, d in old["segs"] if n == net]
+            vias = [(x, y) for n, x, y in old["vias"] if n == net]
+            pol = [(p.GetBoundingBox(), p) for fp, p in self.pads() if p.GetNetname() == net]
+
+            def held(k, L, q):
+                if any(j != k and s[0] == L and seg_dist(q, s[2], s[3]) < 0.01 for j, s in enumerate(segs)):
+                    return True
+                if any(math.hypot(q[0] - x, q[1] - y) < 0.01 for x, y in vias):
+                    return True
+                return any((L == 0 or p.GetDrillSize().x > 0) and bb.Contains(v2(*q)) for bb, p in pol) or \
+                    any(math.hypot(q[0] - e[0], q[1] - e[1]) < 0.06 for e in self.stub_ends(net))
+            while True:
+                bad = [k for k, s in enumerate(segs) if not held(k, s[0], s[2]) or not held(k, s[0], s[3])]
+                lone = [v for v in vias if len({s[0] for s in segs if min(math.hypot(v[0] - e[0], v[1] - e[1]) for e in s[2:]) < 0.01}) < 2]
+                if not bad and not lone:
+                    break
+                segs = [s for k, s in enumerate(segs) if k not in bad]
+                vias = [v for v in vias if v not in lone]
+            self.keep_segs += [(net, *s) for s in segs]
+            self.keep_vias += [(net, *v) for v in vias]
+            self.tree[net] = (sorted({(L, *e) for L, w, a, b in segs for e in (a, b)}), here)
+        gp = {(round(TOMM(p.GetPosition().x), 2), round(TOMM(p.GetPosition().y), 2)) for fp, p in self.pads() if p.GetNetname() == "GND"}
+        self.gnd_done = {tuple(g["pad"]) for g in old["gnd"] if tuple(g["pad"]) in gp}
+        for g in old["gnd"]:
+            if tuple(g["pad"]) in self.gnd_done:
+                self.keep_segs += [("GND", 0, w, (a, b), (c, d)) for w, a, b, c, d in g["segs"]]
+                self.keep_vias.append(("GND", *g["via"]))
+        print("ground pads that keep their rev B via:", len(self.gnd_done))
         print("nets that keep their rev B copper:", len(self.kept), "; routed new:", sorted(n for n in now if n not in self.kept and n != "GND"))
+
+    def stub_ends(self, net):
+        """Where fanout() ends the stubs of a TVP7002 supply pin (both ways)."""
+        for fp, p in self.pads():
+            if fp.GetReference() == TVP and p.GetNetname() == net:
+                (ux, uy), half = pad_axis(p)
+                for s in (1, -1):
+                    yield TOMM(p.GetPosition().x) + s * ux * (half + 0.22), TOMM(p.GetPosition().y) + s * uy * (half + 0.22)
 
     def track(self, net, a, b, w, layer, fixed=False):
         t = pcbnew.PCB_TRACK(self.b)
@@ -211,8 +259,11 @@ def fanout(r):
                 n_ep += 1
                 continue
             w = min(cls, snap_width(narrow))
+            if net == "GND":
+                w = min(w, 0.2)        # leaves a 0.4 mm supply track room on the next pin
             out = []
-            for s in ((1, -1) if ref == TVP and net in POWER else (1,)):
+            inward = net == "GND" and "TSSOP-30" in fp.GetFPIDAsString()      # the ADC's ground vias sit under its body
+            for s in ((1, -1) if ref == TVP and net in POWER else (-1,) if inward else (1,)):
                 e = (cx + s * ux * (half + 0.22), cy + s * uy * (half + 0.22))
                 e = tuple(round(round(v / GRID) * GRID, 4) if (ux, uy)[i] else v for i, v in enumerate(e))
                 if ref == TVP and net in POWER or "USON-10" in fp.GetFPIDAsString():    # drawn after routing, where the router used it
@@ -287,10 +338,16 @@ def problem(r, tips):
             # coincident pads (USB-C A1/B12) and the far GND pad of an ESD array share one via
             twin = any(math.hypot(c[0] - x, c[1] - y) < 0.05 for x, y in gnd_at) or (ref, num) in r.bridged
             gnd_at.append(c)
+            if (round(c[0], 2), round(c[1], 2)) in r.gnd_done:
+                continue
             if not th and cells and num != "101" and not twin:
                 byn.setdefault(net, []).append((f"{ref}.{num}", cells))
+        elif net in r.tree and (round(c[0], 2), round(c[1], 2)) in r.tree[net][1]:
+            continue
         else:
             byn.setdefault(net, []).append((f"{ref}.{num}", cells))
+    for net, (cells, _) in r.tree.items():
+        byn[net].insert(0, ("rev B tree", [(*q, 0) for q in cells]))
     ep = ep_box(r)                  # SLEA084: no trace under the PowerPad
     shape("", 5, 0, False, [(ep[0], ep[1]), (ep[2], ep[1]), (ep[2], ep[3]), (ep[0], ep[3])])
     for net, layer, a, b, w in r.fixed:

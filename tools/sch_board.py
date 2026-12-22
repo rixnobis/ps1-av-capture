@@ -379,7 +379,6 @@ def audio_i2s_sheet(b, adc):
     b.cap("audio", "100n", "AUD_LDO")
     b.cap("audio", "10u", "+3V3")
     b.cap("audio", "100n", "+3V3")
-    b.cap("audio", "100n", "+3V3")
     b.heading("audio", "Mode pins: MD1:MD0 = 01, master at 512 fs; MD4 low, I2S format; MD3 low, FIR filter; "
               "MD6:MD5:MD2 = 000, VINL1/VINR1 single-ended at 0 dB. INT is pulled high for active mode.")
     b.res("audio", "10k", "AUD_INT", "+3V3")

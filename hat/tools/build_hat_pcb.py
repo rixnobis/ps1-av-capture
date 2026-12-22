@@ -103,7 +103,7 @@ FIXED = {
     "J1": (-97.0, 105.0, 90),     # AV pigtail on the left edge, on the underside, pin 1 at the bottom end, grounds on
                                   # the edge side: every signal lands on the hole it had in rev B
     "U6": (-82.0, 85.0, 90),      # PCM1860: pins 1-15 along the bottom, inputs at J1's end; I2S pins at the top towards J4
-    "X2": (-75.95, 84.9, 270),    # 24.576 MHz, beside SCKI (pin 15)
+    "X2": (-75.95, 85.05, 270),    # 24.576 MHz, beside SCKI (pin 15)
     "D3": (-100.2, 84.0, 90),     # power LED at the left edge, visible from the side under the dev board
     "U7": (-88.0, 118.0, 0),      # 74LVC1G08 next to J5 pins 1-3
     "U2": (-72.0, 84.0, 0),       # buck, under J4 pins 7-9 (+5V), far from the analog input side
@@ -170,24 +170,23 @@ HAND = [
     ("C", "10u", "TVP_AVDD", (U1X - 14.5, U1Y + 8.2, 0)),      # bulk, out of the sync array's way
     ("R", "1k", "MCU_OE_N", (-87.0, 126.1, 90)),
     # ADC: one row of small capacitors on the pins, the bulk behind them
-    ("C", "10n", "AUD_VINL", (-85.25, 89.8, 270)),
-    ("C", "10n", "AUD_VINR", (-84.30, 89.8, 270)),
-    ("C", "1u", "AUD_VREF", (-83.35, 89.8, 270)),
-    ("C", "100n", "AUD_AVDD", (-82.40, 89.8, 270)),
-    ("C", "100n", "AUD_LDO", (-80.60, 89.8, 270)),
-    ("C", "100n", "+3V3@Audio", (-79.65, 89.8, 270)),
-    ("C", "100n", "+3V3@Audio", (-78.70, 89.8, 270)),
-    ("C", "10u", "AUD_AVDD", (-83.0, 91.65, 0)),
-    ("C", "10u", "AUD_LDO", (-80.0, 91.65, 0)),
-    ("C", "10u", "+3V3@Audio", (-77.3, 89.7, 270)),
-    ("FB", None, "+3V3A,AUD_AVDD", (-76.9, 92.0, 0)),
-    ("R", "22", "AUD_OSC", (-76.6, 87.5, 180)),
-    ("FB", None, "+3V3,AUD_OSC_VDD", (-77.05, 81.35, 270)),
-    ("C", "100n", "AUD_OSC_VDD", (-75.2, 81.8, 0)),
-    ("R", "22", "AUD_LRCK", (-79.0, 80.1, 90)),
-    ("R", "22", "AUD_BCK", (-79.95, 80.1, 90)),
-    ("R", "22", "AUD_DOUT", (-80.9, 80.1, 90)),
-    ("R", "10k", "AUD_INT", (-81.85, 80.1, 90)),
+    ("C", "10n", "AUD_VINL", (-88.6, 89.6, 180)),
+    ("C", "10n", "AUD_VINR", (-84.30, 90.1, 270)),
+    ("C", "1u", "AUD_VREF", (-83.35, 90.1, 270)),
+    ("C", "100n", "AUD_AVDD", (-80.80, 90.1, 270)),
+    ("C", "100n", "AUD_LDO", (-79.85, 90.1, 270)),
+    ("C", "100n", "+3V3@Audio", (-78.90, 90.1, 270)),
+    ("C", "10u", "AUD_AVDD", (-80.80, 90.1, 270)),
+    ("C", "10u", "AUD_LDO", (-79.85, 90.1, 270)),
+    ("C", "10u", "+3V3@Audio", (-77.3, 89.9, 270)),
+    ("FB", None, "+3V3A,AUD_AVDD", (-75.4, 90.1, 90)),
+    ("R", "22", "AUD_OSC", (-76.6, 87.65, 180)),
+    ("FB", None, "+3V3,AUD_OSC_VDD", (-75.4, 81.5, 180)),
+    ("C", "100n", "AUD_OSC_VDD", (-77.45, 81.9, 90)),
+    ("R", "22", "AUD_LRCK", (-79.0, 79.5, 90)),
+    ("R", "22", "AUD_BCK", (-79.95, 79.5, 90)),
+    ("R", "22", "AUD_DOUT", (-80.9, 79.5, 90)),
+    ("R", "10k", "AUD_INT", (-81.85, 79.5, 90)),
     ("R", "1k", "PWR_LED_K", (-98.6, 84.0, 90)),
     # ESD beside the pigtail header, channels in header order
     ("D", None, "AIN_L_C,AIN_R_C", (-89.5, 96.6, 0)),
