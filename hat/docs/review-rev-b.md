@@ -74,7 +74,7 @@ The three parts JLC has no stock for (route: JLC global sourcing / parts pre-ord
 
 J4/J5 dev-board sockets (the BOM hole: they had no part, so neither JLC nor any quote above covers them):
 - No 3x19 2.54 mm female socket in the JLC catalogue; use three 1x19 female strips per header. Candidate
-  KH-2.54FH-1X19P-H8.5 (C2932678), 8.5 mm mating height (fits the 8-11 mm standoff), stock 2446, $0.19/ea;
+  KH-2.54FH-1X19P-H8.5 (C2932678), 8.5 mm mating height (the board-to-board gap is not measured; designed for 8.5 mm), stock 2446, $0.19/ea;
   6 strips/board x 2 = 12 strips, about $2.30 loose. Same JLC/LCSC order.
 - J4, J5 and J1 are HAND-FITTED (through-hole), not part of the JLC assembly.
 - Mounting (settled, see the pin map section): the hat mounts UNDER the dev board, face up, sockets on
@@ -103,8 +103,8 @@ No pin is mirrored when the hat is FACE UP and the dev board is component-side u
 
 MOUNTING ORIENTATION, a finding, not a note: the dev board's header pins point DOWN from its
 underside (plastic and long pins below, solder joints on top). So the hat mounts UNDERNEATH the dev
-board, face up, with the J4/J5 female sockets on the hat's TOP (component) side; the stack gap is about
-11 mm (8.5 mm socket + 2.5 mm header body, catalogue, not measured). The README, stackup and bottom
+board, face up, with the J4/J5 female sockets on the hat's TOP (component) side; the stack gap is
+not measured (design value 8.5 mm, the socket height; the header body can only add to it). The README, stackup and bottom
 silk currently describe the hat sitting ABOVE the board with sockets on the bottom; followed literally
 (hat offered to the underside) the pinout mirrors and power lands on the wrong pins. The copper and pad
 positions are correct for the under-board build as they are; the silk text and docs need the fix. J1

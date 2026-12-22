@@ -9,7 +9,7 @@
   silk     text items on F/B silk, a solid 10x10 mm square on B.SilkS
   bends    unfixed 2-way vertices per signal layer (a bend not at a pad or via)
   paste    TVP7002 exposed pad: paste coverage, smallest paste-to-drill distance
-  fcu      F.Cu GND pour present, stitching vias inside it, USB pair to F.Cu GND fill distance
+  fcu      F.Cu GND pour present, stitching vias inside it
   slea084  TVP analog input spacing (10x trace width), SDA/SCL spacing, tracks under the PowerPad
 
 Prints one block per item and exits 0; it is a census, the build gates on DRC and the plane check.
@@ -29,7 +29,6 @@ HAT = Path(__file__).resolve().parent.parent
 L1, IN1, IN2, L4 = pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu
 POUR = ("+3V3", "+5V", "+2V5", "+3V3A", "+1V9D", "TVP_AVDD", "AUD_AVDD", "TVP_PLLVDD", "OSC_VDD",
         "+1V9A", "AUD_OSC_VDD")
-USB_NETS = ("AUD_DP", "AUD_DM", "AUD_DP_C", "AUD_DM_C")
 TVP = "U1"
 
 
@@ -301,14 +300,7 @@ def main(path):
             ff.BooleanAdd(pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(L1)))
         area = sum(abs(ff.COutline(i).Area()) for i in range(ff.OutlineCount())) / 1e12
         st = sum(1 for v in vias if v.GetNetname() == "GND" and ff.Collide(v.GetPosition(), 0))
-        dmin = 9.9
-        for t in tracks:
-            if t.GetNetname() in USB_NETS and t.GetLayer() == L1:
-                sh = seg_shape(t)
-                d = next((k * 0.01 for k in range(0, 200) if ff.Collide(sh, MM(k * 0.01))), 9.9)
-                dmin = min(dmin, d)
-        print(f"    fill outlines {ff.OutlineCount()}, {area:.1f} mm2; GND vias in the fill {st}; "
-              f"USB pair edge to F.Cu GND fill {dmin:.3f} mm")
+        print(f"    fill outlines {ff.OutlineCount()}, {area:.1f} mm2; GND vias in the fill {st}")
 
     # ---- SLEA084
     print("[slea084]")

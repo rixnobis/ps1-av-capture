@@ -126,7 +126,9 @@ class Route:
         old = json.loads(REV_B.read_text())
         now = {}
         for fp, p in self.pads():
-            if p.GetNumber() and wired(p):
+            if p.GetNumber() and wired(p) and fp.IsFlipped() and p.GetDrillSize().x == 0:
+                now.setdefault(p.GetNetname(), set()).add(("back", fp.GetReference(), p.GetNumber()))   # never where rev B had it
+            elif p.GetNumber() and wired(p):
                 now.setdefault(p.GetNetname(), set()).add((round(TOMM(p.GetPosition().x), 2), round(TOMM(p.GetPosition().y), 2)))
         self.kept = {n for n, xy in old["pads"].items() if now.get(n) == {tuple(q) for q in xy}}
         self.keep_segs = [(n, L, w, (a, b), (c, d)) for n, L, w, a, b, c, d in old["segs"] if n in self.kept]
@@ -149,14 +151,40 @@ class Route:
                     any(math.hypot(q[0] - e[0], q[1] - e[1]) < 0.06 for e in self.stub_ends(net))
             while True:
                 bad = [k for k, s in enumerate(segs) if not held(k, s[0], s[2]) or not held(k, s[0], s[3])]
-                lone = [v for v in vias if len({s[0] for s in segs if min(math.hypot(v[0] - e[0], v[1] - e[1]) for e in s[2:]) < 0.01}) < 2]
+                lone = [v for v in vias if len({s[0] for s in segs if seg_dist(v, *s[2:]) < 0.01}) < 2]
                 if not bad and not lone:
                     break
                 segs = [s for k, s in enumerate(segs) if k not in bad]
                 vias = [v for v in vias if v not in lone]
             self.keep_segs += [(net, *s) for s in segs]
             self.keep_vias += [(net, *v) for v in vias]
-            self.tree[net] = (sorted({(L, *e) for L, w, a, b in segs for e in (a, b)}), here)
+            # the pieces the tree fell into: two tracks belong together if they touch, or meet at a via or a pad
+            root = list(range(len(segs)))
+
+            def find(i):
+                while root[i] != i:
+                    i = root[i]
+                return i
+            for i, s in enumerate(segs):
+                for j in range(i):
+                    t = segs[j]
+                    if s[0] == t[0] and min(seg_dist(s[2], *t[2:]), seg_dist(s[3], *t[2:]), seg_dist(t[2], *s[2:]), seg_dist(t[3], *s[2:])) < 0.01:
+                        root[find(i)] = find(j)
+            spots = [lambda s, v=v: min(seg_dist(v, *s[2:]), 9) < 0.01 for v in vias]
+            spots += [lambda s, bb=bb, p=p: (s[0] == 0 or p.GetDrillSize().x > 0) and any(bb.Contains(v2(*e)) for e in s[2:]) for bb, p in pol]
+            for fp, p in self.pads():
+                if fp.GetReference() == TVP and p.GetNetname() == net:
+                    ends = [e for e in self.stub_ends(net) if math.hypot(e[0] - TOMM(p.GetPosition().x), e[1] - TOMM(p.GetPosition().y)) < 2]
+                    spots.append(lambda s, ends=ends: s[0] == 0 and any(math.dist(e, q) < 0.06 for e in ends for q in s[2:]))
+            for at in spots:
+                hit = [i for i, s in enumerate(segs) if at(s)]
+                for i in hit[1:]:
+                    root[find(i)] = find(hit[0])
+            parts = {}
+            for i, (L, w, a, b) in enumerate(segs):
+                parts.setdefault(find(i), set()).update({(L, *a), (L, *b)})
+            self.tree[net] = ([sorted(q) for q in parts.values()], here)
+            print(net, "rev B tree pieces:", len(parts))
         gp = {(round(TOMM(p.GetPosition().x), 2), round(TOMM(p.GetPosition().y), 2)) for fp, p in self.pads() if p.GetNetname() == "GND"}
         self.gnd_done = {tuple(g["pad"]) for g in old["gnd"] if tuple(g["pad"]) in gp}
         for g in old["gnd"]:
@@ -346,8 +374,9 @@ def problem(r, tips):
             continue
         else:
             byn.setdefault(net, []).append((f"{ref}.{num}", cells))
-    for net, (cells, _) in r.tree.items():
-        byn[net].insert(0, ("rev B tree", [(*q, 0) for q in cells]))
+    for net, (parts, _) in r.tree.items():
+        for k, cells in enumerate(parts):
+            byn.setdefault(net, []).insert(k, (f"rev B tree {k}", [(*q, 0) for q in cells]))
     ep = ep_box(r)                  # SLEA084: no trace under the PowerPad
     shape("", 5, 0, False, [(ep[0], ep[1]), (ep[2], ep[1]), (ep[2], ep[3]), (ep[0], ep[3])])
     for net, layer, a, b, w in r.fixed:

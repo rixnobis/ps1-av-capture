@@ -30,8 +30,7 @@ with open("build/fab/bom.csv", "w", newline="") as o:
         w.writerow([v, ",".join(rs), p, l])
 # KiCad and JLC disagree on a package's zero rotation or its origin; each was read off JLC's placement preview
 ROT = {"USON-10_2.5x1.0mm_P0.5mm": -90, "SOT-23-6": -90, "SOT-23-5": -90, "R_Array_Convex_4x0402": 90}
-ROT_PART = {"C404027": 180}                             # U6: this part's model starts half a turn from the other SOT-23-5s
-DX = {"USB_C_Receptacle_HRO_TYPE-C-31-M-12": 1.55}      # mm along the part's insertion axis (J3 faces -x)
+ROT_PART = {}                                           # LCSC number -> extra turn for one part
 n = 0
 with open("build/fab/pos.csv") as i, open("build/fab/cpl.csv", "w", newline="") as o:
     w = csv.writer(o)
@@ -39,7 +38,7 @@ with open("build/fab/pos.csv") as i, open("build/fab/cpl.csv", "w", newline="") 
     for r in csv.DictReader(i):
         if lcsc.get(r["Ref"]) and r["Ref"] not in skip:
             p = fp[r["Ref"]]
-            w.writerow([r["Ref"], f"{float(r['PosX']) + DX.get(p, 0):.4f}", r["PosY"], "Top",
+            w.writerow([r["Ref"], f"{float(r['PosX']):.4f}", r["PosY"], "Top",
                         f"{(float(r['Rot']) + ROT_PART.get(lcsc[r['Ref']], ROT.get(p, 0))) % 360:g}"])
             n += 1
 want = sum(len(v) for v in g.values())

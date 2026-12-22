@@ -102,7 +102,7 @@ FIXED = {
     "U1": (-70.5, 105.0, 270),    # TVP7002: analog pins (1-25) face J1 on the left, B/G data pins face J5
     "J1": (-97.0, 105.0, 90),     # AV pigtail on the left edge, on the underside, pin 1 at the bottom end, grounds on
                                   # the edge side: every signal lands on the hole it had in rev B
-    "U6": (-82.0, 85.0, 90),      # PCM1860: pins 1-15 along the bottom, inputs at J1's end; I2S pins at the top towards J4
+    "U6": (-83.0, 85.0, 90),      # PCM1860: pins 1-15 along the bottom, inputs at J1's end; I2S pins at the top towards J4
     "X2": (-75.95, 85.05, 270),    # 24.576 MHz, beside SCKI (pin 15)
     "D3": (-100.2, 84.0, 90),     # power LED at the left edge, visible from the side under the dev board
     "U7": (-88.0, 118.0, 0),      # 74LVC1G08 next to J5 pins 1-3
@@ -111,7 +111,7 @@ FIXED = {
     "U3": (-56.0, 82.5, 0), "U4": (-56.0, 89.0, 0),     # 1V9 LDOs
     "U5": (-48.5, 86.0, 0),                              # 3V3A LDO
     "C40": (-67.0, 80.8, 0),                             # buck input cap 2: out of the SW node corridor U2.2 -> L1.1
-    "TP1": (-64.4, 79.9, 0), "TP2": (-61.9, 79.9, 0), "TP3": (-59.4, 79.9, 0),   # MCU test points along the J4 side
+    "TP1": (-67.0, 79.9, 0), "TP2": (-63.8, 79.9, 0), "TP3": (-61.3, 79.9, 0),   # MCU test points along the J4 side
 }
 FIXED.update({k: (*v, 0) for k, v in HOLES.items()})
 # Hand placement by what a part connects to (references move when the schematic does):
@@ -171,22 +171,22 @@ HAND = [
     ("R", "1k", "MCU_OE_N", (-87.0, 126.1, 90)),
     # ADC: one row of small capacitors on the pins, the bulk behind them
     ("C", "10n", "AUD_VINL", (-88.6, 89.6, 180)),
-    ("C", "10n", "AUD_VINR", (-84.30, 90.1, 270)),
-    ("C", "1u", "AUD_VREF", (-83.35, 90.1, 270)),
-    ("C", "100n", "AUD_AVDD", (-80.80, 90.1, 270)),
-    ("C", "100n", "AUD_LDO", (-79.85, 90.1, 270)),
-    ("C", "100n", "+3V3@Audio", (-78.90, 90.1, 270)),
-    ("C", "10u", "AUD_AVDD", (-80.80, 90.1, 270)),
-    ("C", "10u", "AUD_LDO", (-79.85, 90.1, 270)),
-    ("C", "10u", "+3V3@Audio", (-77.3, 89.9, 270)),
+    ("C", "10n", "AUD_VINR", (-85.30, 90.1, 270)),
+    ("C", "1u", "AUD_VREF", (-84.35, 90.1, 270)),
+    ("C", "100n", "AUD_AVDD", (-81.80, 90.1, 270)),
+    ("C", "100n", "AUD_LDO", (-80.85, 90.1, 270)),
+    ("C", "100n", "+3V3@Audio", (-79.90, 90.1, 270)),
+    ("C", "10u", "AUD_AVDD", (-83.00, 90.4, 270)),
+    ("C", "10u", "AUD_LDO", (-80.60, 91.77, 0)),
+    ("C", "10u", "+3V3@Audio", (-77.9, 89.9, 270)),
     ("FB", None, "+3V3A,AUD_AVDD", (-75.4, 90.1, 90)),
     ("R", "22", "AUD_OSC", (-76.6, 87.65, 180)),
-    ("FB", None, "+3V3,AUD_OSC_VDD", (-75.4, 81.5, 180)),
+    ("FB", None, "+3V3,AUD_OSC_VDD", (-75.45, 81.5, 180)),
     ("C", "100n", "AUD_OSC_VDD", (-77.45, 81.9, 90)),
-    ("R", "22", "AUD_LRCK", (-79.0, 79.5, 90)),
-    ("R", "22", "AUD_BCK", (-79.95, 79.5, 90)),
-    ("R", "22", "AUD_DOUT", (-80.9, 79.5, 90)),
-    ("R", "10k", "AUD_INT", (-81.85, 79.5, 90)),
+    ("R", "22", "AUD_LRCK", (-80.00, 79.5, 90)),
+    ("R", "22", "AUD_BCK", (-80.95, 79.5, 90)),
+    ("R", "22", "AUD_DOUT", (-81.90, 79.5, 90)),
+    ("R", "10k", "AUD_INT", (-82.85, 79.5, 90)),
     ("R", "1k", "PWR_LED_K", (-98.6, 84.0, 90)),
     # ESD beside the pigtail header, channels in header order
     ("D", None, "AIN_L_C,AIN_R_C", (-89.5, 96.6, 0)),

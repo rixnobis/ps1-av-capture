@@ -16,21 +16,21 @@ from pathlib import Path
 HAT = Path(__file__).resolve().parent.parent
 URL = "https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList"
 PURPOSE = {
-    "TVP7002PZP": "RGB/YPbPr video digitiser", "PCM2903CDBR": "USB audio codec, line in to USB",
+    "TVP7002PZP": "RGB/YPbPr video digitiser", "PCM1860DBT": "audio ADC, line in to I2S",
     "TPS563201DDCR": "buck, 5 V to 2.5 V pre-regulator", "TLV75519PDBVR": "1.9 V LDOs: TVP7002 analog, digital core",
-    "TLV75733PDBVR": "3.3 V LDO for TVP7002 A33VDD only", "TLV75533PDBVR": "3.3 V LDO for the audio codec",
+    "TLV75733PDBVR": "3.3 V analog LDO: TVP7002 A33VDD, audio ADC",
     "74LVC1G08GV": "bus enable gate, UHSIF CS#/WR#", "TPD4E05U06DQAR": "ESD on the video and audio inputs",
-    "USBLC6-2SC6": "ESD on the audio USB port", "27MHz": "TVP7002 mode-detect reference", "12MHz": "PCM2903C crystal",
-    "GREEN": "power LED", "USB_C_AUDIO": "audio USB-C port", "AV_PIGTAIL": "AV input header, hand-soldered",
-    "2.2u/L_Sunlord_SWPA4030S": "buck inductor", "600R": "supply beads: AVDD, PLL, oscillator",
+    "27MHz": "TVP7002 mode-detect reference", "24.576MHz": "audio ADC clock, 512 x 48 kHz",
+    "GREEN": "power LED", "AV_PIGTAIL": "AV input header, hand-soldered",
+    "2.2u/L_Sunlord_SWPA4030S": "buck inductor", "600R": "supply beads: AVDD, PLL, ADC, oscillators",
     "22 x4": "series termination on the TVP7002 data and sync outputs",
-    "22": "series: DATACLK, audio USB D+/D-", "75": "video input termination", "1n": "sync-on-green coupling",
-    "10n": "unused analog inputs, oscillator bypass", "4.7n": "TVP7002 H-PLL filter", "330p": "audio input low-pass",
-    "33p": "12 MHz crystal load", "1.5k": "H-PLL filter; USB D+ pull-up", "2.2k": "I2C pull-ups, reset and PWDN pull-downs",
-    "5.1k": "USB-C CC pull-downs", "10k": "buck feedback, audio divider, gate pull-up", "22.6k 1%": "buck feedback",
-    "100k": "buck enable", "1M": "crystal bias, codec SEL1", "1k": "LED, bus pull-ups", "0": "option links",
-    "100n": "decoupling; video input coupling", "1u": "LDO input and output", "10u": "bulk",
-    "22u": "buck output", "2.2u/C_0603_1608Metric": "audio input coupling",
+    "22": "series: DATACLK, audio clock and I2S", "75": "video input termination", "1n": "sync-on-green coupling",
+    "10n": "unused analog inputs, oscillator bypass, audio low-pass", "4.7n": "TVP7002 H-PLL filter",
+    "100": "audio low-pass", "1.5k": "H-PLL filter", "2.2k": "I2C pull-ups, reset and PWDN pull-downs",
+    "10k": "buck feedback, ADC INT and gate pull-ups", "22.6k 1%": "buck feedback",
+    "100k": "buck enable", "1k": "LED, bus pull-ups", "0": "option links",
+    "100n": "decoupling; video input coupling", "1u": "LDO input and output", "10u": "bulk; audio input coupling",
+    "22u": "buck output",
     "MAKERGO_U12": "3x19 socket to the dev board", "MAKERGO_U13": "3x19 socket to the dev board",
 }
 
