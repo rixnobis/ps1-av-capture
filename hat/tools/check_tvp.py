@@ -83,7 +83,7 @@ def main(path):
     def fan(t):
         return all(max(abs(T(q.x) - cx), abs(T(q.y) - cy)) < 8.5 + 3.5 for q in (t.GetStart(), t.GetEnd()))
 
-    supply = {"GND", "+3V3", "+5V", "+2V5", "+3V3A", "+1V9D", "+1V9A", "TVP_AVDD", "TVP_PLLVDD", "OSC_VDD", "+3V3_AUD", "VBUS_AUD"}
+    supply = {"GND", "+3V3", "+5V", "+2V5", "+3V3A", "+1V9D", "+1V9A", "TVP_AVDD", "TVP_PLLVDD", "OSC_VDD", "AUD_AVDD", "AUD_OSC_VDD"}
 
     def spacing(names, want, group=()):
         """walk each net in 0.1 mm steps outside the fan-out and off every part (within 1.5 mm of a pad of the

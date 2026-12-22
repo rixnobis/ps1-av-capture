@@ -7,8 +7,8 @@ Geometry comes from the dev-board DXF via tools/mg_dxf_geometry.json (tools/extr
 Working coordinates ("h-coords") are DXF x and hy = -DXF y, i.e. KiCad's y-down orientation
 with no mirroring; every KiCad position is h-coords + (OFFX, OFFY).
 
-Mechanical rule: the hat sits 8-11 mm above the dev board, so its outline stays clear of the
-board's tall parts (barrel jack, screw terminal, RJ45, USB-A, see KEEPOUTS_DXF). The two
+The hat mounts under the dev board, F.Cu up, on sockets that take the board's downward pins. The
+outline is rev B's, which also stays clear of the board's tall parts (barrel jack, screw terminal, RJ45, USB-A, see KEEPOUTS_DXF). The two
 sockets reach x = -35.6 but the RJ45/USB-A start at x = -43.1/-38.0, so the outline is a plain
 rectangle only on the left; on the right it has a notch between two ears (the ears carry the
 two right-hand M3 holes).
@@ -29,6 +29,7 @@ PCB = HAT / "ps1-av-hat.kicad_pcb"
 NETLIST = HAT / "build" / "netlist.xml"
 LIBS = {"ps1-av-capture": ROOT / "lib" / "av.pretty", "ps1-av-hat": HAT / "lib" / "hat.pretty"}
 FPDIR = Path("/usr/share/kicad/footprints")
+REV_B = json.loads((TOOLS / "rev_b_copper.json").read_text())     # tools/extract_rev_b.py
 GEO = json.loads((TOOLS / "mg_dxf_geometry.json").read_text())
 
 # ---- which DXF header is the board's U12 -----------------------------------------------------
@@ -99,10 +100,12 @@ HOLES = {"H1": (-97.845, 73.745), "H2": (-97.845, 126.745), "H3": (-29.845, 73.7
 FIXED = {
     "J4": (*J4C, 0), "J5": (*J5C, 0),
     "U1": (-70.5, 105.0, 270),    # TVP7002: analog pins (1-25) face J1 on the left, B/G data pins face J5
-    "J1": (-97.0, 93.0, 270),     # AV pigtail on the left edge, pin 1 at the top, grounds on the edge side
-    "J3": (-97.30, 84.5, 270),    # USB-C, mouth towards -x, flush with the left outline edge
-    "U7": (-80.8, 87.625, 0),       # PCM2903C, D+/D- (pins 1, 2) facing J3
-    "U8": (-88.0, 118.0, 0),      # 74LVC1G08 next to J5 pins 1-3
+    "J1": (-97.0, 105.0, 90),     # AV pigtail on the left edge, on the underside, pin 1 at the bottom end, grounds on
+                                  # the edge side: every signal lands on the hole it had in rev B
+    "U6": (-82.0, 85.0, 90),      # PCM1860: pins 1-15 along the bottom, inputs at J1's end; I2S pins at the top towards J4
+    "X2": (-75.95, 84.9, 270),    # 24.576 MHz, beside SCKI (pin 15)
+    "D3": (-100.2, 84.0, 90),     # power LED at the left edge, visible from the side under the dev board
+    "U7": (-88.0, 118.0, 0),      # 74LVC1G08 next to J5 pins 1-3
     "U2": (-72.0, 84.0, 0),       # buck, under J4 pins 7-9 (+5V), far from the analog input side
     "L1": (-65.0, 84.0, 0),
     "U3": (-56.0, 82.5, 0), "U4": (-56.0, 89.0, 0),     # 1V9 LDOs
@@ -166,17 +169,33 @@ HAND = [
     ("C", "100n", "BST_2V5,SW_2V5", (-72.87, 86.45, 0)),
     ("C", "10u", "TVP_AVDD", (U1X - 14.5, U1Y + 8.2, 0)),      # bulk, out of the sync array's way
     ("R", "1k", "MCU_OE_N", (-87.0, 126.1, 90)),
-    # audio USB: J3 -> D4 -> 22R pair -> U7 pins 1, 2, in line
-    ("D", "USBLC6-2SC6", None, (-89.9, 84.2, 0)),
-    ("R", "22", "AUD_DP_C,AUD_DP", (-86.8, 83.2, 0)),
-    ("R", "22", "AUD_DM_C,AUD_DM", (-86.8, 84.2, 0)),
+    # ADC: one row of small capacitors on the pins, the bulk behind them
+    ("C", "10n", "AUD_VINL", (-85.25, 89.8, 270)),
+    ("C", "10n", "AUD_VINR", (-84.30, 89.8, 270)),
+    ("C", "1u", "AUD_VREF", (-83.35, 89.8, 270)),
+    ("C", "100n", "AUD_AVDD", (-82.40, 89.8, 270)),
+    ("C", "100n", "AUD_LDO", (-80.60, 89.8, 270)),
+    ("C", "100n", "+3V3@Audio", (-79.65, 89.8, 270)),
+    ("C", "100n", "+3V3@Audio", (-78.70, 89.8, 270)),
+    ("C", "10u", "AUD_AVDD", (-83.0, 91.65, 0)),
+    ("C", "10u", "AUD_LDO", (-80.0, 91.65, 0)),
+    ("C", "10u", "+3V3@Audio", (-77.3, 89.7, 270)),
+    ("FB", None, "+3V3A,AUD_AVDD", (-76.9, 92.0, 0)),
+    ("R", "22", "AUD_OSC", (-76.6, 87.5, 180)),
+    ("FB", None, "+3V3,AUD_OSC_VDD", (-77.05, 81.35, 270)),
+    ("C", "100n", "AUD_OSC_VDD", (-75.2, 81.8, 0)),
+    ("R", "22", "AUD_LRCK", (-79.0, 80.1, 90)),
+    ("R", "22", "AUD_BCK", (-79.95, 80.1, 90)),
+    ("R", "22", "AUD_DOUT", (-80.9, 80.1, 90)),
+    ("R", "10k", "AUD_INT", (-81.85, 80.1, 90)),
+    ("R", "1k", "PWR_LED_K", (-98.6, 84.0, 90)),
     # ESD beside the pigtail header, channels in header order
     ("D", None, "AIN_L_C,AIN_R_C", (-89.5, 96.6, 0)),
     ("D", None, "VIN_G,VIN_R", (-89.5, 102.3, 0)),
-    ("C", "2.2u", "AIN_L", (-91.6, 92.45, 0)),
-    ("C", "2.2u", "AIN_R", (-91.6, 94.0, 0)),
-    ("R", "10k", "AIN_L_C,AUD_VINL", (-87.8, 92.8, 0)),
-    ("R", "10k", "AIN_R_C,AUD_VINR", (-87.8, 93.8, 0)),
+    ("C", "10u", "AIN_L", (-91.6, 92.45, 0)),
+    ("C", "10u", "AIN_R", (-91.6, 94.0, 0)),
+    ("R", "100", "AIN_L_C,AUD_VINL", (-87.8, 92.8, 0)),
+    ("R", "100", "AIN_R_C,AUD_VINR", (-87.8, 93.8, 0)),
     # 75 ohm terminations as short stubs off each video lane
     ("R", "75", "VIN_Y", (-87.4, 95.3, 90)),
     ("R", "75", "VIN_CVBS", (-87.4, 99.1, 270)),
@@ -203,6 +222,11 @@ def read_netlist():
     return comps, pads
 
 
+def on_back(fpid):
+    """Parts on the underside: the AV header (cable from below) and the test points (the top faces the dev board)."""
+    return "PHDSS" in fpid or "TestPoint" in fpid
+
+
 def load_fp(fpid):
     lib, name = fpid.split(":")
     fp = pcbnew.FootprintLoad(str(LIBS.get(lib, FPDIR / f"{lib}.pretty")), name)
@@ -211,7 +235,7 @@ def load_fp(fpid):
     return fp
 
 
-REV = "B"            # board revision (lives in the generator, not the commit message)
+REV = "C"            # board revision (lives in the generator, not the commit message)
 
 
 MARK = (-51.5, 113.0)          # centre of the 10 x 10 mm data-matrix square; stitching vias stay out of it
@@ -225,7 +249,7 @@ def place_refs(board):
 
     def box(bb, m=0.0):
         return (T(bb.GetLeft()) - m, T(bb.GetTop()) - m, T(bb.GetRight()) + m, T(bb.GetBottom()) + m)
-    refs = [fp for fp in board.GetFootprints() if fp.Reference().IsVisible() and fp.Reference().GetLayer() == pcbnew.F_SilkS]
+    refs = [fp for fp in board.GetFootprints() if fp.Reference().IsVisible() and fp.Reference().GetLayer() == pcbnew.F_SilkS and not fp.IsFlipped()]
     obs = []
     for fp in board.GetFootprints():
         obs += [box(p.GetBoundingBox(), 0.12) for p in fp.Pads()]
@@ -250,7 +274,7 @@ def place_refs(board):
             body = box(fp.GetBoundingBox(False))
             reach = max(body[2] - body[0], body[3] - body[1]) / 2 + 2.0
             if fp.GetReference() == "J1":       # below the header: beside it are its pin names
-                offs, reach = [(dx * 0.25 - 1.0, 14.0 + dy * 0.25) for dy in range(12) for dx in range(-8, 9)], 99
+                offs, reach = [(dx * 0.25 - 1.0, 2.0 + dy * 0.25) for dy in range(12) for dx in range(-8, 9)], 99
             for dx, dy in offs:
                 if math.hypot(dx, dy) > reach:
                     break
@@ -288,8 +312,7 @@ def add_silk(board):
     """Board marking, run after routing (route_hat.py silk) so it is placed against the final copper.
     The hat mounts UNDER the dev board, face up: F.Cu (top) is the socket side that mates to the board,
     B.Cu (bottom) is the outer, visible, accessible face. So the user-facing marks (name, revision, repo,
-    the data-matrix square, and the J1/J3 connector notes and J1 pin labels) go on B.SilkS, J1 being
-    hand-fitted from the bottom; the socket-side notes (sockets here, J4=U12, J5=U13) go on F.SilkS.
+    the data-matrix square, the J1 pin labels) go on B.SilkS, where J1 is; the socket-side notes (sockets here, J4=U12, J5=U13) go on F.SilkS.
     The nameplate block sits in the free column right of U1 and left of the notch (h x -60..-44.6)."""
     grp = pcbnew.PCB_GROUP(board)
     grp.SetName(SILK_TAG)
@@ -312,8 +335,7 @@ def add_silk(board):
     # B.SilkS is read from below, so mirrored text is RIGHT-justified at the column's right edge
     x_r = -45.4
     lines = [("PS1 A/V CAPTURE", 1.0), ("HAT  rev " + REV, 1.0),
-             ("github.com/", 0.8), ("rixnobis/", 0.8), ("ps1-av-capture", 0.8),
-             ("J1 A/V in: pin 1 by J3", 0.8), ("J3 USB-C: audio out", 0.8)]
+             ("github.com/", 0.8), ("rixnobis/", 0.8), ("ps1-av-capture", 0.8), ("J1: A/V in", 0.8)]
     hy = 85.0
     for msg, sz in lines:
         text(pcbnew.B_SilkS, x_r, hy, msg, sz, False, pcbnew.GR_TEXT_H_ALIGN_LEFT)
@@ -335,9 +357,8 @@ def add_silk(board):
         for lay in (pcbnew.B_SilkS, pcbnew.F_SilkS):
             text(lay, p1x - 1.9, p1y, "1", 1.0, True, pcbnew.GR_TEXT_H_ALIGN_CENTER)
     # pinouts: J1 signals beside their pins (top), header power columns and bus bits (bottom)
-    # J1 is hand-fitted from the hat's underside, so its pin labels go on B.SilkS (that face)
     for i, n in enumerate(("AL", "AR", "Y", "CV", "G", "R", "B")):
-        text(pcbnew.B_SilkS, -94.55, 93.0 + 2 * i, n, 0.8)
+        text(pcbnew.B_SilkS, -92.6, 93.0 + 2 * i, n, 0.8)
     # socket-side notes on F.SilkS (the face that mates to the dev board)
     for i, msg in enumerate(("sockets on this side", "J4 = dev board U12", "J5 = dev board U13")):
         text(pcbnew.F_SilkS, -59.0, 98.0 + i * 1.7, msg, 0.8)
@@ -386,12 +407,24 @@ def add_outline(board):
 _geo = {}
 
 
+_scratch = pcbnew.BOARD()         # Flip() needs the footprint on a board
+
+
+def flip(fp):
+    if on_back(fp.GetFPIDAsString()):
+        fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+
+
 def geom(fpid, ang):
     """(xmin, ymin, xmax, ymax of pads+courtyard, {padnum: (dx, dy)}) at origin, rotated."""
     key = (fpid, ang % 360)
     if key not in _geo:
         fp = load_fp(fpid)
         fp.SetPosition(pcbnew.VECTOR2I(0, 0))
+        if on_back(fpid):
+            _scratch.Add(fp)
+            fp.thisown = 0
+            flip(fp)
         fp.SetOrientationDegrees(ang)
         xs, ys, pp = [], [], {}
         for p in fp.Pads():
@@ -400,7 +433,7 @@ def geom(fpid, ang):
             ys += [b.GetTop(), b.GetBottom()]
             pp.setdefault(p.GetNumber(), []).append((pcbnew.ToMM(p.GetX()), pcbnew.ToMM(p.GetY())))
         for g in fp.GraphicalItems():
-            if g.GetLayer() == pcbnew.F_CrtYd:
+            if g.GetLayer() in (pcbnew.F_CrtYd, pcbnew.B_CrtYd):
                 b = g.GetBoundingBox()
                 xs += [b.GetLeft(), b.GetRight()]
                 ys += [b.GetTop(), b.GetBottom()]
@@ -472,6 +505,7 @@ def main():
             if n:
                 pad.SetNet(nets[n])
         board.Add(fp)
+        flip(fp)
         fps[ref] = fp
     add_outline(board)
 
@@ -504,10 +538,10 @@ def main():
         boxes[r] = body
     for r in HOLES:
         put(r, *FIXED[r][:2], 0, margin=0.3)
-    for r in ("U1", "J1", "J3", "U7", "U8", "U2", "L1", "U3", "U4", "U5", "C40", "TP1", "TP2", "TP3"):
+    for r in ("U1", "J1", "U6", "X2", "D3", "U7", "U2", "L1", "U3", "U4", "U5", "C40", "TP1", "TP2", "TP3"):
         put(r, *FIXED[r], ring=0.1 if r == "U1" else 0.0)
     for r, (x, y, a) in FIXED.items():
-        assert in_outline(boxes[r], 0.0) or r in HOLES or r in ("J4", "J5") or r == "J3", ("outside outline", r, boxes[r])
+        assert in_outline(boxes[r], 0.0) or r in HOLES or r in ("J4", "J5"), ("outside outline", r, boxes[r])
 
     # ---- orientation assertions ---------------------------------------------------------
     u1x, u1y, _ = where["U1"]
@@ -520,15 +554,16 @@ def main():
     j1 = {n: padh("J1", n)[0] for n in map(str, range(1, 15))}
     assert sum(j1[str(n)][0] for n in range(1, 15, 2)) > \
         sum(j1[str(n)][0] for n in range(2, 15, 2)), "J1 signals must face U1, grounds on the edge side"
-    assert j1["1"][1] < j1["13"][1], "J1 pin 1 should be at the top"
+    assert j1["1"][1] > j1["13"][1], "J1 pin 1 should be at the bottom end"
     print("orientation ok: U1 pin13", tuple(round(v, 2) for v in p13), "pin38", tuple(round(v, 2) for v in p38),
           "pin80", tuple(round(v, 2) for v in p80))
 
     # ---- parts placed by hand, found by their nets --------------------------------------
     for pre, val, nets_, (x, y, a) in HAND:
-        want = nets_.split(",") if nets_ else []
+        nl, _, sheet = (nets_ or "").partition("@")       # "+3V3@Audio": only a part on that sheet
+        want = nl.split(",") if nl else []
         ref = next((r for r in sorted(comps, key=lambda r: (len(r), r)) if r not in where and
-                    r.rstrip("0123456789") == pre and (val is None or comps[r]["value"] == val) and
+                    r.rstrip("0123456789") == pre and (val is None or comps[r]["value"] == val) and sheet in comps[r]["sheet"] and
                     all(pads.get((r, str(i + 1))) == n for i, n in enumerate(want))), None)
         assert ref, ("no part for", pre, val, nets_)
         g0 = geom(comps[ref]["footprint"], a)
@@ -538,6 +573,21 @@ def main():
                 print(f"  hand placement: {ref} courtyard touches {o}")
         put(ref, x, y, a, margin=0.02)
         print(f"  {ref} = {pre} {val or ''} {nets_ or ''}")
+    # everything else that kept its value and nets goes back to its rev B place
+    kept = 0
+    for q in REV_B["place"]:
+        pre = q["ref"].rstrip("0123456789")
+        x, y, a = q["at"][0] - OFFX, q["at"][1] - OFFY, q["at"][2]
+        ref = next((r for r in sorted(comps, key=lambda r: (len(r), r)) if r not in where and
+                    r.rstrip("0123456789") == pre and comps[r]["value"] == q["value"] and
+                    {k: v for (r2, k), v in pads.items() if r2 == r and not v.startswith("unconnected")} == q["nets"]), None)
+        if ref is None or any(abs(x - w[0]) < 0.01 and abs(y - w[1]) < 0.01 for w in where.values()):
+            continue
+        if ref in FIXED or on_back(comps[ref]["footprint"]):
+            continue
+        put(ref, x, y, a)
+        kept += 1
+    print("parts back in their rev B place:", kept)
     # the video lanes from the ESD arrays to the coupling caps: the anchor placer keeps its parts out of them
     for lane in ((-96.0, 95.7, -91.0, 105.5), (-88.6, 95.6, -78.6, 98.9), (-82.0, 93.3, -74.4, 95.6), (-88.6, 101.0, -81.8, 103.8)):
         placed.add(lane)
@@ -652,7 +702,7 @@ def main():
         if r[0] == "H":
             fp.Reference().SetVisible(False)
         elif r[0] in "RC" or r[:2] in ("FB", "TP"):
-            fp.Reference().SetLayer(pcbnew.F_Fab)
+            fp.Reference().SetLayer(pcbnew.B_Fab if fp.IsFlipped() else pcbnew.F_Fab)
     back = [r for r, fp in fps.items() if fp.GetLayer() != pcbnew.F_Cu]
     print("parts on B.Cu:", back or "none")
     board.Save(str(PCB))

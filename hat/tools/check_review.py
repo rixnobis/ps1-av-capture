@@ -27,8 +27,8 @@ from pcbnew import FromMM as MM, ToMM as TOMM
 
 HAT = Path(__file__).resolve().parent.parent
 L1, IN1, IN2, L4 = pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu
-POUR = ("+3V3", "+5V", "+2V5", "+3V3A", "+1V9D", "TVP_AVDD", "+3V3_AUD", "TVP_PLLVDD", "OSC_VDD",
-        "+1V9A", "VBUS_AUD")
+POUR = ("+3V3", "+5V", "+2V5", "+3V3A", "+1V9D", "TVP_AVDD", "AUD_AVDD", "TVP_PLLVDD", "OSC_VDD",
+        "+1V9A", "AUD_OSC_VDD")
 USB_NETS = ("AUD_DP", "AUD_DM", "AUD_DP_C", "AUD_DM_C")
 TVP = "U1"
 

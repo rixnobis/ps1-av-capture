@@ -61,6 +61,11 @@ def build_pcm(footprint):
     return L.custom("PCM2903C", [{"left": left, "right": right}], footprint=footprint)
 
 
+def build_pcm1860(footprint):
+    rows = [(p, n, et(n)) for p, n in table("pcm1860")]
+    return L.custom("PCM1860", [{"left": rows[:15], "right": rows[:14:-1]}], footprint=footprint)
+
+
 # ---------------------------------------------------------------- sheets and placement
 class Board:
     def __init__(self, root_uuid, sheets, refs, fp, lcsc_passive, side_text=False):
@@ -354,3 +359,45 @@ def audio_sheet(b, pcm):
         b.cap("audio", "2.2u", f"AIN_{ch}", f"AIN_{ch}_C")
         b.res("audio", "10k", f"AIN_{ch}_C", f"AUD_VIN{ch}")
         b.cap("audio", "330p", f"AUD_VIN{ch}")
+
+
+def audio_i2s_sheet(b, adc):
+    """PCM1860 line-in ADC as I2S master at 48 kHz (SLAS831D). All of it runs from 3.3 V."""
+    b.heading("audio", "PCM1860 hardware-controlled ADC. AVDD comes from the 3.3 V LDO (+3V3A) through a bead, DVDD and "
+              "IOVDD from the board's +3V3; no 5 V analog rail. LDO is the internal 1.8 V regulator's decoupling pin.")
+    b.put("audio", adc, "U", "PCM1860DBT", {
+        "1": None, "2": None, "3": "AUD_VINL", "4": "AUD_VINR", "5": None, "6": "AUD_VREF", "7": "GND",
+        "8": "AUD_AVDD", "9": None, "10": "GND", "11": "AUD_LDO", "12": "GND", "13": "+3V3", "14": "+3V3",
+        "15": "AUD_SCKI", "16": "AUD_LRCK", "17": "AUD_BCK", "18": "AUD_DOUT", "19": "AUD_INT", "20": "GND",
+        "21": "GND", "22": "GND", "23": "GND", "24": "GND", "25": "GND", "26": "+3V3",
+        "27": None, "28": None, "29": None, "30": None}, "PCM1860", lcsc="C1520799")
+    b.bead("audio", "+3V3A", "AUD_AVDD")
+    b.cap("audio", "10u", "AUD_AVDD")
+    b.cap("audio", "100n", "AUD_AVDD")
+    b.cap("audio", "1u", "AUD_VREF")
+    b.cap("audio", "10u", "AUD_LDO")
+    b.cap("audio", "100n", "AUD_LDO")
+    b.cap("audio", "10u", "+3V3")
+    b.cap("audio", "100n", "+3V3")
+    b.cap("audio", "100n", "+3V3")
+    b.heading("audio", "Mode pins: MD1:MD0 = 01, master at 512 fs; MD4 low, I2S format; MD3 low, FIR filter; "
+              "MD6:MD5:MD2 = 000, VINL1/VINR1 single-ended at 0 dB. INT is pulled high for active mode.")
+    b.res("audio", "10k", "AUD_INT", "+3V3")
+    b.heading("audio", "24.576 MHz oscillator into SCKI (3.3 V CMOS): 512 fs = 48 kHz. XI is grounded and XO open, "
+              "because the crystal input is not used.")
+    b.put("audio", stk("Oscillator", "ASE-xxxMHz"), "X", "24.576MHz",
+          {1: "AUD_OSC_VDD", 2: "GND", 3: "AUD_OSC", 4: "AUD_OSC_VDD"}, "OSC3225", lcsc="C5203547")
+    b.bead("audio", "+3V3", "AUD_OSC_VDD")
+    b.cap("audio", "100n", "AUD_OSC_VDD")
+    b.res("audio", "22", "AUD_OSC", "AUD_SCKI")
+    b.heading("audio", "I2S to the CH32H417 SAI block B, 22R at the source: SD PF6, SCK PF8, FS PF9 (all AF6). "
+              "FS also goes to PA7 (TIM10_CH2, AF9), so a timer can stamp it against VSYNC on PA1 (TIM9_CH2).")
+    b.res("audio", "22", "AUD_DOUT", "SAI_SD")
+    b.res("audio", "22", "AUD_BCK", "SAI_SCK")
+    b.res("audio", "22", "AUD_LRCK", "SAI_FS")
+    b.heading("audio", "Line input: 10 uF coupling, then 100R and 10 nF at the pin (SLAS831D Figure 61). Full scale "
+              "is 2.1 Vrms, so the PS1's line level goes in without a divider. The pins bias to AVDD/2.")
+    for ch in ("L", "R"):
+        b.cap("audio", "10u", f"AIN_{ch}", f"AIN_{ch}_C")
+        b.res("audio", "100", f"AIN_{ch}_C", f"AUD_VIN{ch}")
+        b.cap("audio", "10n", f"AUD_VIN{ch}")

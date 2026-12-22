@@ -1,4 +1,4 @@
-(kicad_sch (version 20260306) (generator "eeschema") (generator_version "10.0") (uuid "e26da261-f926-59bd-9376-d21ccf8e2330") (paper "A2") (title_block (title "TVP7002 RGB digitiser") (rev "B") (company "rixnobis"))
+(kicad_sch (version 20260306) (generator "eeschema") (generator_version "10.0") (uuid "e26da261-f926-59bd-9376-d21ccf8e2330") (paper "A2") (title_block (title "TVP7002 RGB digitiser") (rev "C") (company "rixnobis"))
 (lib_symbols
 (symbol "ps1-av-hat:TVP7002" (pin_names (offset 1.016)) (exclude_from_sim no) (in_bom yes) (on_board yes)
 (property "Reference" "U" (at 0 2.54 0) (effects (font (size 1.27 1.27))))

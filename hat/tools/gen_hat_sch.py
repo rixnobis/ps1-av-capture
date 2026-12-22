@@ -17,7 +17,7 @@ import sch_board as SB  # noqa: E402
 from sch_board import stk  # noqa: E402
 
 L.PROJECT = "ps1-av-hat"
-L.REV = "B"
+L.REV = "C"
 
 # Deterministic UUIDs: sch_lib.uid() is random; override it at runtime with uuid5 over a stable key
 # (sheet name + ref + unit for symbols, sheet name + kind for the rest, plus a per-key counter).
@@ -75,7 +75,7 @@ FP = {
     "BUCK": "ps1-av-capture:SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR",
     "TVP": "ps1-av-capture:HTQFP-100_L14.0-W14.0-P0.50-LS16.0-BL-EP6.2",
     "FX3": "ps1-av-capture:BGA-121_L10.0-W10.0-R11-C11-P0.80-TL",
-    "PCM": "Package_SO:SSOP-28_5.3x10.2mm_P0.65mm",
+    "PCM1860": "Package_SO:TSSOP-30_4.4x7.8mm_P0.5mm",
     "USB3B": "ps1-av-capture:USB-B-TH_9P-L18.5-W12.0",
     "USBC": "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12",
     "XTAL3225": "Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm",
@@ -109,24 +109,25 @@ LCSC_PASSIVE = {
     ("FB0603", "600R"): "C108301", ("L4030", "2.2u"): "C36409",
 }
 TVP = SB.build_tvp(FP["TVP"])
-PCM = SB.build_pcm(FP["PCM"])
+ADC = SB.build_pcm1860(FP["PCM1860"])
 
 # ---------------------------------------------------------------- sheets and placement
 BOARD = SB.Board(ROOT_UUID, {
     "input": ("Input", "input.kicad_sch", "AV multi-out input, termination, ESD", "A3"),
     "tvp": ("TVP7002", "tvp7002.kicad_sch", "TVP7002 RGB digitiser", "A2"),
     "power": ("Power", "power.kicad_sch", "Power from the dev-board headers", "A2"),
-    "audio": ("Audio", "audio.kicad_sch", "PCM2903C USB audio", "A2"),
+    "audio": ("Audio", "audio.kicad_sch", "PCM1860 line-in ADC, I2S to the MCU", "A2"),
     "mcu": ("MCU", "mcu.kicad_sch", "CH32H417 dev-board headers and bus control", "A2"),
-}, {"U": 1, "J": 5}, FP, LCSC_PASSIVE, side_text=True)  # U1 TVP7002, J1 pigtail, J3 audio, J4/J5 board headers are assigned by hand
+}, {"U": 1, "J": 5}, FP, LCSC_PASSIVE, side_text=True)  # U1 TVP7002, J1 pigtail, J4/J5 board headers are assigned by hand
 heading, put, res, cap = BOARD.heading, BOARD.put, BOARD.res, BOARD.cap
 
 # ================================================================ input sheet
-# J1 and ESD channel order follow the layout: audio at the top next to the codec, then the video inputs in
+# J1 and ESD channel order follow the layout: audio at the top next to the ADC, then the video inputs in
 # the order the TVP7002 presents them (Y and CVBS on its north side, then G, R, B down the west side), so
-# no analog trace crosses another. The pigtail is wired to match (hat/README.md).
+# no analog trace crosses another. J1 sits on the underside and the cable plugs in from below; turned over, pin 1
+# is at the bottom end of the row, so the list reads from there up. The pigtail is wired to match (hat/README.md).
 SB.input_sheet(BOARD, "the FX3 project docs/design.md",
-               j1=("AIN_L", "AIN_R", "VIN_Y", "VIN_CVBS", "VIN_G", "VIN_R", "VIN_B"),
+               j1=("VIN_B", "VIN_R", "VIN_G", "VIN_CVBS", "VIN_Y", "AIN_R", "AIN_L"),
                # flow-through: the clamp's NC pads 10, 9, 7, 6 carry on the channel opposite, so each trace runs
                # straight under the part instead of around it
                esd=({1: "VIN_G", 10: "VIN_G", 2: "VIN_R", 9: "VIN_R", 4: "VIN_B", 7: "VIN_B", 5: None},
@@ -211,7 +212,7 @@ for _ in range(4):
     put("power", stk("Mechanical", "MountingHole"), "H", "M3", {}, "MH")
 
 # ================================================================ audio sheet
-SB.audio_sheet(BOARD, PCM)
+SB.audio_i2s_sheet(BOARD, ADC)
 
 
 # ================================================================ mcu sheet
@@ -222,6 +223,7 @@ SB.audio_sheet(BOARD, PCM)
 #     28 I2C_SDA   PF13     29 I2C_SCL  PF12     30 VD_PCLK  PF11
 #     43 VD_HS     PA0      42 VD_VS    PA1      41 VD_FID   PA2      40 VD_SOG   PA3
 #     39 TVP_RESETn PA4     38 CAP_EN_N PA5
+#     54 SAI_SD    PF6      52 SAI_SCK  PF8      51 SAI_FS   PF9      36 SAI_FS   PA7 (timer capture)
 #   J5 (U13): 1 MCU_OE_N PB12   2 UHSIF_WR_N PB13   3 UHSIF_CS_N PB14
 #     UHSIF D0-D7 = chroma, D8-D15 = luma, so the 16-bit words land in memory as UYVY (Cb Y Cr Y). The
 #     other way round (YUY2) would cross the two byte groups over each other between U1 and J5.
@@ -232,7 +234,8 @@ J4_NETS = {1: None, 2: None, 3: None, 4: "GND", 5: "GND", 6: "GND", 7: "+5V", 8:
            10: "+3V3", 11: "+3V3", 12: "+3V3", 13: "GND", 14: "GND", 15: "GND", 16: "GND",
            17: "MCU_RD_N", 18: "MCU_RDNE", 20: "MCU_WRNF", 24: "MCU_AF_N",
            28: "I2C_SDA", 29: "I2C_SCL", 30: "VD_PCLK", 43: "VD_HS", 42: "VD_VS", 41: "VD_FID",
-           40: "VD_SOG", 39: "TVP_RESETn", 38: "CAP_EN_N"}
+           40: "VD_SOG", 39: "TVP_RESETn", 38: "CAP_EN_N",
+           54: "SAI_SD", 52: "SAI_SCK", 51: "SAI_FS", 36: "SAI_FS"}
 J5_NETS = {1: "MCU_OE_N", 2: "UHSIF_WR_N", 3: "UHSIF_CS_N"}
 J5_NETS.update({7 + i: f"VD_C{i}" for i in range(8)})
 J5_NETS.update({15 + i: f"VD_Y{i}" for i in range(5)})
@@ -266,5 +269,5 @@ for n in ("MCU_RDNE", "MCU_WRNF", "MCU_AF_N"):
 # ================================================================ power flags, write
 BOARD.write(ROOT, "ps1-av-hat.kicad_sch", "ps1-av-hat: one-channel PS1 RGB + audio hat for CH32H417",
             "ps1-av-hat, one channel. TVP7002 digitises the PS1 analog RGB (16-bit Y/C bus) into the "
-            "CH32H417 dev board via two 3x19 headers,\na PCM2903C presents the line audio as a USB "
-            "Audio Class device on its own port.")
+            "CH32H417 dev board via two 3x19 headers,\na PCM1860 sends the line audio to the "
+            "same board over I2S.")

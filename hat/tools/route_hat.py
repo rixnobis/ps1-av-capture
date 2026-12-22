@@ -7,7 +7,8 @@
 
 Stackup (docs/stackup.md): L1 signals, parts and GND fill; In1 solid GND; In2 power strips in a GND
 fill; B.Cu signals and GND fill. The router (pf_route.cpp) lays every net itself, power included, and
-is deterministic: the same schematic and placement give the same board.
+is deterministic: the same schematic and placement give the same board. Nets whose pads have not moved since
+rev B are not routed again: their copper comes from tools/rev_b_copper.json (tools/extract_rev_b.py).
 """
 import os
 import json
@@ -26,17 +27,18 @@ sys.path.insert(0, str(HAT / "tools"))
 
 PCB = HAT / "ps1-av-hat.kicad_pcb"
 BUILD = HAT / "build"
+REV_B = HAT / "tools" / "rev_b_copper.json"
 
 VIA_D, VIA_DRILL = 0.45, 0.2
 CLR, GRID = 0.15, 0.05
 # power nets: In2 strip width, F.Cu/B.Cu width (mm)
 POWER = {"+3V3": (1.2, 0.4), "+5V": (1.2, 0.6), "+2V5": (1.2, 0.6), "+3V3A": (1.0, 0.4), "+1V9D": (1.0, 0.4),
-         "TVP_AVDD": (1.0, 0.4), "+3V3_AUD": (0.8, 0.4), "TVP_PLLVDD": (0.8, 0.4), "OSC_VDD": (0.8, 0.4),
-         "+1V9A": (0.8, 0.4), "VBUS_AUD": (0.8, 0.4)}
+         "TVP_AVDD": (1.0, 0.4), "AUD_AVDD": (0.8, 0.4), "AUD_OSC_VDD": (0.8, 0.4), "TVP_PLLVDD": (0.8, 0.4), "OSC_VDD": (0.8, 0.4),
+         "+1V9A": (0.8, 0.4)}
 POUR_NETS = list(POWER)
 # video inputs, PLL filter, I2C: the router keeps other nets off them where it can (SLEA084)
-QUIET = ("TVP_RIN*", "TVP_GIN*", "TVP_BIN*", "TVP_SOGIN*", "VIN_*", "TVP_FILT*", "TVP_PLLF", "I2C_S*")
-NOISY = ("VD_*", "TVP_[BG][0-9]", "TVP_*OUT", "TVP_DATACLK", "TVP_EXTCLK", "SW_2V5", "BST_2V5", "AUD_D*", "AUD_X*")
+QUIET = ("TVP_RIN*", "TVP_GIN*", "TVP_BIN*", "TVP_SOGIN*", "VIN_*", "AIN_*", "AUD_VIN*", "TVP_FILT*", "TVP_PLLF", "I2C_S*")
+NOISY = ("VD_*", "TVP_[BG][0-9]", "TVP_*OUT", "TVP_DATACLK", "TVP_EXTCLK", "SW_2V5", "BST_2V5", "AUD_OSC", "AUD_SCKI", "AUD_BCK", "AUD_LRCK", "AUD_DOUT", "SAI_*")
 L1, IN1, IN2, L4 = pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu
 LAYER = {0: L1, 1: IN2, 2: L4}
 TVP = "U1"
@@ -113,6 +115,16 @@ class Route:
         self.through = []          # pad pairs joined under an ESD array
         self.bridged = set()       # GND pads joined to a neighbour by fixed copper
         self.fixed = []            # (net, layer, a, b, width)
+        self.keep_segs, self.keep_vias = [], []
+        old = json.loads(REV_B.read_text())
+        now = {}
+        for fp, p in self.pads():
+            if p.GetNumber() and wired(p):
+                now.setdefault(p.GetNetname(), set()).add((round(TOMM(p.GetPosition().x), 2), round(TOMM(p.GetPosition().y), 2)))
+        self.kept = {n for n, xy in old["pads"].items() if now.get(n) == {tuple(q) for q in xy}}
+        self.keep_segs = [(n, L, w, (a, b), (c, d)) for n, L, w, a, b, c, d in old["segs"] if n in self.kept]
+        self.keep_vias = [(n, x, y) for n, x, y in old["vias"] if n in self.kept]
+        print("nets that keep their rev B copper:", len(self.kept), "; routed new:", sorted(n for n in now if n not in self.kept and n != "GND"))
 
     def track(self, net, a, b, w, layer, fixed=False):
         t = pcbnew.PCB_TRACK(self.b)
@@ -257,11 +269,12 @@ def problem(r, tips):
             shape("", 7, 0.13, True, [(c[0] + d / 2 * math.cos(k * math.pi / 12), c[1] + d / 2 * math.sin(k * math.pi / 12)) for k in range(24)])
             continue
         th = p.GetDrillSize().x > 0
-        if not th and not p.IsOnLayer(L1):
+        back = not th and p.IsOnLayer(L4)
+        if not th and not back and not p.IsOnLayer(L1):
             continue               # paste-only apertures
         s = pcbnew.SHAPE_POLY_SET()
-        p.TransformShapeToPolygon(s, L1, 0, MM(0.005), pcbnew.ERROR_OUTSIDE)
-        shape(net, 7 if th else 1, 0, th, poly_pts(s))
+        p.TransformShapeToPolygon(s, L4 if back else L1, 0, MM(0.005), pcbnew.ERROR_OUTSIDE)
+        shape(net, 7 if th else 4 if back else 1, 0, th, poly_pts(s))
         if (ref, num) in tips:
             shape(net, 1, -1, False, poly_pts(s))
         if not wired(p):
@@ -269,7 +282,7 @@ def problem(r, tips):
         if (ref, num) in tips:
             cells = [(0, x, y, m) for x, y, m in tips[(ref, num)]]
         else:
-            cells = [(L, *c, 0) for L in ((0, 1, 2) if th else (0,))]
+            cells = [(L, *c, 0) for L in ((0, 1, 2) if th else (2,) if back else (0,))]
         if net == "GND":
             # coincident pads (USB-C A1/B12) and the far GND pad of an ESD array share one via
             twin = any(math.hypot(c[0] - x, c[1] - y) < 0.05 for x, y in gnd_at) or (ref, num) in r.bridged
@@ -284,8 +297,14 @@ def problem(r, tips):
         # a capsule as an octagon-ended polygon, drawn slightly outside the true outline
         s = pcbnew.SHAPE_POLY_SET(_capsule(a, b, w / 2))
         shape(net, 1, 0, False, poly_pts(s))
+    for net, L, w, a, b in r.keep_segs:         # a B.Cu track and an In2 strip exclude each other, as in the router
+        shape(net, 1 if L == 0 else 6, 0 if L == 0 else 0.05, False, poly_pts(_capsule(a, b, w / 2)))
+    for net, x, y in r.keep_vias:
+        shape(net, 7, 0, False, poly_pts(_capsule((x, y), (x, y), VIA_D / 2)))
     nn = 0
     for net, terms in sorted(byn.items()):
+        if net in r.kept:
+            continue
         if net == "GND":
             for name, cells in terms:
                 w = 0.4 if len(cells[0]) and cells[0][3] == 0 else 0.25
@@ -371,21 +390,6 @@ def rule_area(board, layer, poly, name):
     rz.thisown = 0
 
 
-USB_PAIR = ("AUD_DP", "AUD_DM", "AUD_DP_C", "AUD_DM_C")
-
-
-def usb_keepout(board):
-    """F.Cu copper of the USB pair inflated by 3x its 0.25 mm width: the F.Cu GND fill stays that far off,
-    so the L1-over-In1 microstrip figure in docs/stackup.md still holds."""
-    ko = pcbnew.SHAPE_POLY_SET()
-    for t in board.GetTracks():
-        if t.GetClass() == "PCB_TRACK" and t.GetNetname() in USB_PAIR and t.IsOnLayer(L1):
-            a, b = t.GetStart(), t.GetEnd()
-            ko.BooleanAdd(_capsule((TOMM(a.x), TOMM(a.y)), (TOMM(b.x), TOMM(b.y)), TOMM(t.GetWidth()) / 2 + 0.75))
-    ko.Simplify()
-    return ko
-
-
 def stitch(r, segs, vias, pitch=5.0):
     """GND vias along the board edge and on a 5 mm grid, wherever they clear all copper by 0.25 mm: they
     tie the F.Cu, In2 and B.Cu fills to In1."""
@@ -462,6 +466,8 @@ def route():
             segs.append((name[int(t[1])], int(t[2]), float(t[3]), (float(t[4]), float(t[5])), (float(t[6]), float(t[7]))))
         else:
             vias.append((name[int(t[1])], float(t[2]), float(t[3])))
+    segs += r.keep_segs
+    vias += r.keep_vias
     strips = {}
     for net, L, w, a, b in segs:
         if L == 1:
@@ -508,14 +514,7 @@ def route():
             make_zone(board, IN2, r.nets[net], one, 10 + i, f"{net}_In2_{k}")
     make_zone(board, IN2, gnd, pcbnew.SHAPE_POLY_SET(r.ol), 0, "GND_In2")
     make_zone(board, L4, gnd, pcbnew.SHAPE_POLY_SET(r.ol), 0, "GND_B")
-    fo = pcbnew.SHAPE_POLY_SET(r.ol)
-    fo.BooleanSubtract(usb_keepout(board))
-    big = max(range(fo.OutlineCount()), key=lambda i: abs(fo.COutline(i).Area()))
-    keep = pcbnew.SHAPE_POLY_SET()
-    keep.AddOutline(fo.COutline(big))
-    for h in range(fo.HoleCount(big)):
-        keep.AddHole(fo.CHole(big, h))
-    make_zone(board, L1, gnd, keep, 0, "GND_F")
+    make_zone(board, L1, gnd, pcbnew.SHAPE_POLY_SET(r.ol), 0, "GND_F")
     # DRC enforces review note 3 from here on: no B.Cu track over a power strip or its gap
     ko.Simplify()
     for i in range(ko.OutlineCount()):
