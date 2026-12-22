@@ -412,7 +412,7 @@ def problem(r, tips):
             out.append(f"net {net} {code[net]} 1 {f} 1.2 {i2} 0.7 0 1 1.5 0 0")     # power never on B.Cu
         else:
             w = r.width(net)
-            out.append(f"net {net} {code[net]} 0 {w} 1 0 1 {w} {2.0 if q else 1.05} {8.0 if net == "VD_PCLK" else 4.0 if q or net.startswith("VD_") else 2.0} {int(q)} {int(a)}")
+            out.append(f"net {net} {code[net]} 0 {w} 1 0 1 {w} {2.0 if q else 1.05} {8.0 if net == 'VD_PCLK' else 4.0 if q or net.startswith('VD_') else 2.0} {int(q)} {int(a)}")
         for name, cells in terms:
             out.append("term " + " ".join(f"{L} {x:.4f} {y:.4f} {m}" for L, x, y, m in cells))
     (BUILD / "pf.txt").write_text("\n".join(out) + "\n")
