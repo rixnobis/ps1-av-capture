@@ -27,3 +27,7 @@ UHSIF D0-D7 carry chroma and D8-D15 luma, so 16-bit words land in memory as UYVY
   notched between two ears; the ears carry the two right-hand mounting holes.
 - All four M3 holes of the dev board fall inside the hat outline (H1-H4 match them, 3.2 mm).
   Use standoffs of the socket-stack height; the sockets are not the only support.
+- J1 (the AV pigtail header) is hand-fitted from the hat's UNDERSIDE, so it faces outward away from the
+  dev board. Viewed from that side its two rows are left-right mirrored relative to the footprint; solder
+  by pad number (unchanged), and the pin-1 mark and the AL/AR/Y/CV/G/R/B labels are on B.SilkS for it.
+  The socket-side notes (sockets here, J4=U12, J5=U13) are on F.SilkS, the face that mates to the board.

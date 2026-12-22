@@ -286,10 +286,11 @@ def strip_silk(board):
 
 def add_silk(board):
     """Board marking, run after routing (route_hat.py silk) so it is placed against the final copper.
-    B.SilkS: name, revision, repo URL, header identity and pin 1, connector
-    orientation, and a 10 x 10 mm solid square for JLC's serial data-matrix mark (payload chosen at
-    order time). F.SilkS: name and revision. The block sits in the free column right of U1 and left
-    of the notch (h x -60..-44.6); the square below it, clear of the J5 header."""
+    The hat mounts UNDER the dev board, face up: F.Cu (top) is the socket side that mates to the board,
+    B.Cu (bottom) is the outer, visible, accessible face. So the user-facing marks (name, revision, repo,
+    the data-matrix square, and the J1/J3 connector notes and J1 pin labels) go on B.SilkS, J1 being
+    hand-fitted from the bottom; the socket-side notes (sockets here, J4=U12, J5=U13) go on F.SilkS.
+    The nameplate block sits in the free column right of U1 and left of the notch (h x -60..-44.6)."""
     grp = pcbnew.PCB_GROUP(board)
     grp.SetName(SILK_TAG)
     board.Add(grp)
@@ -312,8 +313,7 @@ def add_silk(board):
     x_r = -45.4
     lines = [("PS1 A/V CAPTURE", 1.0), ("HAT  rev " + REV, 1.0),
              ("github.com/", 0.8), ("rixnobis/", 0.8), ("ps1-av-capture", 0.8),
-             ("J4 = dev board U12", 0.8), ("J5 = dev board U13", 0.8),
-             ("sockets on this side", 0.8), ("J1 A/V in: pin 1 by J3", 0.8), ("J3 USB-C: audio out", 0.8)]
+             ("J1 A/V in: pin 1 by J3", 0.8), ("J3 USB-C: audio out", 0.8)]
     hy = 85.0
     for msg, sz in lines:
         text(pcbnew.B_SilkS, x_r, hy, msg, sz, False, pcbnew.GR_TEXT_H_ALIGN_LEFT)
@@ -335,8 +335,12 @@ def add_silk(board):
         for lay in (pcbnew.B_SilkS, pcbnew.F_SilkS):
             text(lay, p1x - 1.9, p1y, "1", 1.0, True, pcbnew.GR_TEXT_H_ALIGN_CENTER)
     # pinouts: J1 signals beside their pins (top), header power columns and bus bits (bottom)
+    # J1 is hand-fitted from the hat's underside, so its pin labels go on B.SilkS (that face)
     for i, n in enumerate(("AL", "AR", "Y", "CV", "G", "R", "B")):
-        text(pcbnew.F_SilkS, -94.55, 93.0 + 2 * i, n, 0.8)
+        text(pcbnew.B_SilkS, -94.55, 93.0 + 2 * i, n, 0.8)
+    # socket-side notes on F.SilkS (the face that mates to the dev board)
+    for i, msg in enumerate(("sockets on this side", "J4 = dev board U12", "J5 = dev board U13")):
+        text(pcbnew.F_SilkS, -59.0, 98.0 + i * 1.7, msg, 0.8)
     for col, n in ((1, "GND"), (2, "5V"), (3, "3V3"), (4, "GND")):
         text(pcbnew.B_SilkS, COL0_X + PITCH * col, J4C[1] + PITCH + 1.75, n, 0.8, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
     for col, n in ((0, "BUS"), (2.6, "C0-C7"), (5.2, "Y0-Y4"), (8, "Y5-7")):
