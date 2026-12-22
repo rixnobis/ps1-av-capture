@@ -14,6 +14,7 @@ rectangle only on the left; on the right it has a notch between two ears (the ea
 two right-hand M3 holes).
 """
 import json
+import math
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -98,9 +99,9 @@ HOLES = {"H1": (-97.845, 73.745), "H2": (-97.845, 126.745), "H3": (-29.845, 73.7
 FIXED = {
     "J4": (*J4C, 0), "J5": (*J5C, 0),
     "U1": (-70.5, 105.0, 270),    # TVP7002: analog pins (1-25) face J1 on the left, B/G data pins face J5
-    "J1": (-97.0, 96.0, 270),     # AV pigtail on the left edge, pin 1 at the top, grounds on the edge side
-    "J3": (-97.30, 87.9, 270),    # USB-C, mouth towards -x, flush with the left outline edge
-    "U7": (-85.5, 88.0, 90),      # PCM2903C next to J3
+    "J1": (-97.0, 93.0, 270),     # AV pigtail on the left edge, pin 1 at the top, grounds on the edge side
+    "J3": (-97.30, 84.5, 270),    # USB-C, mouth towards -x, flush with the left outline edge
+    "U7": (-80.8, 87.625, 0),       # PCM2903C, D+/D- (pins 1, 2) facing J3
     "U8": (-88.0, 118.0, 0),      # 74LVC1G08 next to J5 pins 1-3
     "U2": (-72.0, 84.0, 0),       # buck, under J4 pins 7-9 (+5V), far from the analog input side
     "L1": (-65.0, 84.0, 0),
@@ -110,9 +111,79 @@ FIXED = {
     "TP1": (-64.4, 79.9, 0), "TP2": (-61.9, 79.9, 0), "TP3": (-59.4, 79.9, 0),   # MCU test points along the J4 side
 }
 FIXED.update({k: (*v, 0) for k, v in HOLES.items()})
-# Series 22R (U1 side = pad 1): single row under U1's south pins, ordered by the U1 pad x
-SERIES_Y_OFF = 10.9
-SERIES_PITCH = 1.05
+# Hand placement by what a part connects to (references move when the schematic does):
+# (prefix, value or None, nets on pads 1, 2, ...) -> (hx, hy, angle). First match in reference order.
+U1X, U1Y = FIXED["U1"][:2]
+HAND = [
+    # 22R arrays on the output pins: same 0.5 mm pitch, so every output runs straight in. The outer two of
+    # the south row stand 2 mm further out, because two arrays side by side need more than 2 mm of width.
+    ("RN", None, "TVP_B2", (U1X - 1.75, U1Y + 10.0, 270)),
+    ("RN", None, "TVP_B6", (U1X - 3.75, U1Y + 12.0, 270)),
+    ("RN", None, "TVP_G6", (U1X + 3.25, U1Y + 10.0, 270)),
+    ("RN", None, "TVP_G2", (U1X + 5.25, U1Y + 12.0, 270)),
+    ("RN", None, "TVP_SOGOUT", (U1X - 10.0, U1Y + 5.25, 180)),
+    ("R", "22", "TVP_DATACLK", (U1X - 5.20, U1Y + 9.95, 270)),
+    # H-PLL loop filter against pins 87-89 (SLEA084: close to the pins)
+    ("C", "4.7n", "TVP_FILT2", (U1X - 0.25, U1Y - 9.4, 180)),
+    ("R", "1.5k", "TVP_FILT1", (U1X + 1.15, U1Y - 9.9, 90)),
+    ("C", "100n", "TVP_FILT1R", (U1X - 0.25, U1Y - 10.5, 180)),
+    # PLL supply: 100n on the pins, bead and 1u behind it
+    ("C", "100n", "TVP_PLLVDD", (U1X + 2.10, U1Y - 9.9, 90)),
+    ("C", "100n", "TVP_PLLVDD", (U1X + 3.05, U1Y - 9.9, 90)),
+    ("FB", None, "+1V9A,TVP_PLLVDD", (U1X + 2.40, U1Y - 11.85, 0)),
+    ("C", "1u", "TVP_PLLVDD", (U1X + 2.95, U1Y - 13.2, 180)),
+    ("X", None, None, (U1X + 6.45, U1Y - 11.2, 180)),
+    # analog inputs, north side: coupling caps on pins 100-96, then the 3.3 V analog pair
+    ("C", "100n", "VIN_CVBS,TVP_GIN2", (U1X - 7.35, U1Y - 10.2, 270)),
+    ("C", "1n", "VIN_CVBS,TVP_SOGIN2", (U1X - 6.40, U1Y - 10.2, 270)),
+    ("C", "100n", "VIN_Y,TVP_GIN3", (U1X - 5.45, U1Y - 10.2, 270)),
+    ("C", "1n", "VIN_Y,TVP_SOGIN3", (U1X - 4.50, U1Y - 10.2, 270)),
+    ("C", "10n", "TVP_GIN4", (U1X - 3.55, U1Y - 10.2, 90)),
+    ("C", "100n", "+3V3A", (U1X - 2.60, U1Y - 10.2, 90)),
+    # west side, one column in pin order
+    ("C", "1n", "VIN_G,TVP_SOGIN1", (U1X - 10.6, U1Y - 7.10, 0)),
+    ("C", "100n", "VIN_G,TVP_GIN1", (U1X - 10.6, U1Y - 6.15, 0)),
+    ("C", "100n", "TVP_AVDD", (U1X - 10.6, U1Y - 5.20, 180)),
+    ("C", "100n", "TVP_AVDD", (U1X - 10.6, U1Y - 4.25, 180)),
+    ("C", "10n", "TVP_RIN3", (U1X - 10.6, U1Y - 3.30, 180)),
+    ("C", "10n", "TVP_RIN2", (U1X - 10.6, U1Y - 2.35, 180)),
+    ("C", "100n", "VIN_R,TVP_RIN1", (U1X - 10.6, U1Y - 1.40, 0)),
+    ("C", "100n", "+3V3A", (U1X - 10.6, U1Y - 0.45, 180)),
+    ("C", "10n", "TVP_BIN3", (U1X - 10.6, U1Y + 0.50, 180)),
+    ("C", "10n", "TVP_BIN2", (U1X - 10.6, U1Y + 1.45, 180)),
+    ("C", "100n", "VIN_B,TVP_BIN1", (U1X - 10.6, U1Y + 2.40, 0)),
+    ("C", "100n", "TVP_AVDD", (U1X - 10.6, U1Y + 3.35, 180)),
+    # digital supply pins: south (26, 39, 41) and east (53, 66, 69)
+    ("C", "100n", "+3V3", (U1X - 6.15, U1Y + 9.75, 270)),
+    ("C", "100n", "+1V9D", (U1X + 0.28, U1Y + 9.75, 270)),
+    ("C", "100n", "+3V3", (U1X + 1.23, U1Y + 9.75, 270)),
+    ("C", "100n", "+3V3", (U1X + 9.60, U1Y + 5.00, 0)),
+    ("C", "100n", "+3V3", (U1X + 9.60, U1Y - 1.30, 0)),
+    ("C", "100n", "+1V9D", (U1X + 9.60, U1Y - 2.36, 0)),
+    ("R", "2.2k", "TVP_PWDN", (U1X + 10.35, U1Y - 3.45, 0)),
+    ("R", "2.2k", "TVP_RESETn", (U1X + 9.60, U1Y - 4.55, 0)),
+    # buck bootstrap cap under U2, on the hand-routed loop
+    ("C", "100n", "BST_2V5,SW_2V5", (-72.87, 86.45, 0)),
+    ("C", "10u", "TVP_AVDD", (U1X - 14.5, U1Y + 8.2, 0)),      # bulk, out of the sync array's way
+    ("R", "1k", "MCU_OE_N", (-87.0, 126.1, 90)),
+    # audio USB: J3 -> D4 -> 22R pair -> U7 pins 1, 2, in line
+    ("D", "USBLC6-2SC6", None, (-89.9, 84.2, 0)),
+    ("R", "22", "AUD_DP_C,AUD_DP", (-86.8, 83.2, 0)),
+    ("R", "22", "AUD_DM_C,AUD_DM", (-86.8, 84.2, 0)),
+    # ESD beside the pigtail header, channels in header order
+    ("D", None, "AIN_L_C,AIN_R_C", (-89.5, 96.6, 0)),
+    ("D", None, "VIN_G,VIN_R", (-89.5, 102.3, 0)),
+    ("C", "2.2u", "AIN_L", (-91.6, 92.45, 0)),
+    ("C", "2.2u", "AIN_R", (-91.6, 94.0, 0)),
+    ("R", "10k", "AIN_L_C,AUD_VINL", (-87.8, 92.8, 0)),
+    ("R", "10k", "AIN_R_C,AUD_VINR", (-87.8, 93.8, 0)),
+    # 75 ohm terminations as short stubs off each video lane
+    ("R", "75", "VIN_Y", (-87.4, 95.3, 90)),
+    ("R", "75", "VIN_CVBS", (-87.4, 99.1, 270)),
+    ("R", "75", "VIN_G", (-85.6, 99.9, 90)),
+    ("R", "75", "VIN_R", (-85.5, 104.4, 270)),
+    ("R", "75", "VIN_B", (-86.5, 107.6, 270)),
+]
 
 
 def read_netlist():
@@ -138,6 +209,139 @@ def load_fp(fpid):
     assert fp is not None, fpid
     fp.SetFPID(pcbnew.LIB_ID(lib, name))
     return fp
+
+
+REV = "B"            # board revision (lives in the generator, not the commit message)
+
+
+MARK = (-51.5, 113.0)          # centre of the 10 x 10 mm data-matrix square; stitching vias stay out of it
+SILK_TAG = "hat-silk"          # every item add_silk() makes is in a group by this name; strip_silk() takes it out
+
+
+def place_refs(board):
+    """Reference designators of the ICs, connectors and other marked parts: beside the part, clear of every pad,
+    silk line and other text. One that fits nowhere goes to F.Fab."""
+    T = pcbnew.ToMM
+
+    def box(bb, m=0.0):
+        return (T(bb.GetLeft()) - m, T(bb.GetTop()) - m, T(bb.GetRight()) + m, T(bb.GetBottom()) + m)
+    refs = [fp for fp in board.GetFootprints() if fp.Reference().IsVisible() and fp.Reference().GetLayer() == pcbnew.F_SilkS]
+    obs = []
+    for fp in board.GetFootprints():
+        obs += [box(p.GetBoundingBox(), 0.12) for p in fp.Pads()]
+        obs += [box(g.GetBoundingBox(), 0.12) for g in fp.GraphicalItems() if g.GetLayer() == pcbnew.F_SilkS]
+        if fp.GetReference()[0] in "UJLXY":       # a designator under its own part is hidden once that is fitted
+            obs.append(box(fp.GetCourtyard(pcbnew.F_CrtYd).BBox()))
+    obs += [box(d.GetBoundingBox(), 0.12) for d in board.GetDrawings() if d.GetLayer() == pcbnew.F_SilkS]
+    ob = np.array(obs)
+    ol = pcbnew.SHAPE_POLY_SET()
+    board.GetBoardPolygonOutlines(ol, True)
+    ol.Inflate(mm(-0.5), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, mm(0.01))
+    moved = []
+    for fp in sorted(refs, key=lambda f: f.GetReference()):
+        t, c = fp.Reference(), fp.GetPosition()
+        done = False
+        for size in (1.0, 0.8):
+            t.SetTextSize(pcbnew.VECTOR2I(mm(size), mm(size)))
+            t.SetTextThickness(mm(0.15))
+            t.SetKeepUpright(True)
+            t.SetTextAngleDegrees(0)
+            offs = sorted(((dx * 0.25, dy * 0.25) for dx in range(-60, 61) for dy in range(-60, 61)), key=lambda d: math.hypot(*d))
+            body = box(fp.GetBoundingBox(False))
+            reach = max(body[2] - body[0], body[3] - body[1]) / 2 + 2.0
+            if fp.GetReference() == "J1":       # below the header: beside it are its pin names
+                offs, reach = [(dx * 0.25 - 1.0, 14.0 + dy * 0.25) for dy in range(12) for dx in range(-8, 9)], 99
+            for dx, dy in offs:
+                if math.hypot(dx, dy) > reach:
+                    break
+                t.SetPosition(pcbnew.VECTOR2I(c.x + mm(dx), c.y + mm(dy)))
+                b = box(t.GetBoundingBox())
+                if np.any((ob[:, 0] < b[2]) & (ob[:, 2] > b[0]) & (ob[:, 1] < b[3]) & (ob[:, 3] > b[1])):
+                    continue
+                if not all(ol.Collide(pcbnew.VECTOR2I(mm(x), mm(y)), 0) for x in (b[0], b[2]) for y in (b[1], b[3])):
+                    continue
+                ob = np.vstack([ob, [b[0] - 0.12, b[1] - 0.12, b[2] + 0.12, b[3] + 0.12]])
+                done = True
+                break
+            if done:
+                break
+        if not done:
+            t.SetLayer(pcbnew.F_Fab)
+            moved.append(fp.GetReference())
+    print("reference texts placed:", len(refs) - len(moved), "; to F.Fab:", moved or "none")
+
+
+def strip_silk(board):
+    """Remove what add_silk() made; true if there was any. Save the board and carry on in a new process:
+    after a Remove() the bindings hold stale pointers and the next call can crash."""
+    old = [g for g in board.Groups() if g.GetName() == SILK_TAG]
+    for g in old:
+        items = list(g.GetItems())
+        g.RemoveAll()
+        board.Remove(g)
+        for it in items:
+            board.Remove(it)
+    return bool(old)
+
+
+def add_silk(board):
+    """Board marking, run after routing (route_hat.py silk) so it is placed against the final copper.
+    B.SilkS: name, revision, repo URL, header identity and pin 1, connector
+    orientation, and a 10 x 10 mm solid square for JLC's serial data-matrix mark (payload chosen at
+    order time). F.SilkS: name and revision. The block sits in the free column right of U1 and left
+    of the notch (h x -60..-44.6); the square below it, clear of the J5 header."""
+    grp = pcbnew.PCB_GROUP(board)
+    grp.SetName(SILK_TAG)
+    board.Add(grp)
+    def text(layer, hx, hy, msg, size=0.8, bold=False, just=pcbnew.GR_TEXT_H_ALIGN_LEFT):
+        t = pcbnew.PCB_TEXT(board)
+        t.SetLayer(layer)
+        t.SetText(msg)
+        t.SetPosition(K(hx, hy))
+        t.SetTextSize(pcbnew.VECTOR2I(mm(size), mm(size)))
+        t.SetTextThickness(mm(max(0.15, size * 0.15)))
+        t.SetHorizJustify(just)
+        t.SetBold(bold)
+        if layer == pcbnew.B_SilkS:
+            t.SetMirrored(True)
+        board.Add(t)
+        grp.AddItem(t)
+        return t
+
+    # B.SilkS is read from below, so mirrored text is RIGHT-justified at the column's right edge
+    x_r = -45.4
+    lines = [("PS1 A/V CAPTURE", 1.0), ("HAT  rev " + REV, 1.0),
+             ("github.com/", 0.8), ("rixnobis/", 0.8), ("ps1-av-capture", 0.8),
+             ("J4 = dev board U12", 0.8), ("J5 = dev board U13", 0.8),
+             ("sockets on this side", 0.8), ("J1 A/V in: pin 1 by J3", 0.8), ("J3 USB-C: audio out", 0.8)]
+    hy = 85.0
+    for msg, sz in lines:
+        text(pcbnew.B_SilkS, x_r, hy, msg, sz, False, pcbnew.GR_TEXT_H_ALIGN_LEFT)
+        hy += sz + 0.75
+    # 10 x 10 mm solid square for the JLC data-matrix mark
+    sq = pcbnew.PCB_SHAPE(board)
+    sq.SetShape(pcbnew.SHAPE_T_RECTANGLE)
+    sq.SetLayer(pcbnew.B_SilkS)
+    cx, cy = MARK
+    sq.SetStart(K(cx - 5, cy - 5))
+    sq.SetEnd(K(cx + 5, cy + 5))
+    sq.SetFilled(True)
+    sq.SetWidth(mm(0.15))
+    board.Add(sq)
+    grp.AddItem(sq)
+    # pin-1 "1" beside each header's pin 1, on both sides (pad1 = J*C + (-22.86, +2.54))
+    for jc in (J4C, J5C):
+        p1x, p1y = jc[0] - 22.86, jc[1] + 2.54
+        for lay in (pcbnew.B_SilkS, pcbnew.F_SilkS):
+            text(lay, p1x - 1.9, p1y, "1", 1.0, True, pcbnew.GR_TEXT_H_ALIGN_CENTER)
+    # pinouts: J1 signals beside their pins (top), header power columns and bus bits (bottom)
+    for i, n in enumerate(("AL", "AR", "Y", "CV", "G", "R", "B")):
+        text(pcbnew.F_SilkS, -94.55, 93.0 + 2 * i, n, 0.8)
+    for col, n in ((1, "GND"), (2, "5V"), (3, "3V3"), (4, "GND")):
+        text(pcbnew.B_SilkS, COL0_X + PITCH * col, J4C[1] + PITCH + 1.75, n, 0.8, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
+    for col, n in ((0, "BUS"), (2.6, "C0-C7"), (5.2, "Y0-Y4"), (8, "Y5-7")):
+        text(pcbnew.B_SilkS, COL0_X + PITCH * col, J5C[1] - PITCH - 1.75, n, 0.8, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
+    text(pcbnew.F_SilkS, -40.0, 120.0, f"PS1 AV HAT rev {REV}", 1.0, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
 
 
 def add_outline(board):
@@ -222,6 +426,13 @@ def in_outline(box, e=EDGE):
     if x1 <= H_RN - e:
         return True
     return x1 <= H_R - e and (y1 <= H_N0 - e or y0 >= H_N1 + e)
+
+
+def outline_mask(b, e=EDGE):
+    """in_outline() for an array of boxes."""
+    x1, y0, y1 = b[:, 2], b[:, 1], b[:, 3]
+    ok = (b[:, 0] >= H_L + e) & (y0 >= H_T + e) & (y1 <= H_B - e)
+    return ok & ((x1 <= H_RN - e) | ((x1 <= H_R - e) & ((y1 <= H_N0 - e) | (y0 >= H_N1 + e))))
 
 
 def main():
@@ -309,20 +520,23 @@ def main():
     print("orientation ok: U1 pin13", tuple(round(v, 2) for v in p13), "pin38", tuple(round(v, 2) for v in p38),
           "pin80", tuple(round(v, 2) for v in p80))
 
-    # ---- series 22R row between U1 and J5 -----------------------------------------------
-    series = []
-    for ref, c in comps.items():
-        if c["value"] == "22" and (pads.get((ref, "2")) or "").startswith("VD_"):
-            tvp_net = pads[(ref, "1")]
-            pin = [p for (r, p), n in pads.items() if r == "U1" and n == tvp_net][0]
-            series.append((padh("U1", pin)[0][0], ref))
-    series.sort()
-    assert len(series) == 21, len(series)
-    x0 = u1x - (len(series) - 1) * SERIES_PITCH / 2
-    for i, (_, ref) in enumerate(series):
-        put(ref, x0 + i * SERIES_PITCH, u1y + SERIES_Y_OFF, 270, margin=0.0)   # pad 1 up (towards U1)
-        p1, p2 = padh(ref, "1")[0], padh(ref, "2")[0]
-        assert p1[1] < p2[1], ("series R pad 1 not towards U1", ref)
+    # ---- parts placed by hand, found by their nets --------------------------------------
+    for pre, val, nets_, (x, y, a) in HAND:
+        want = nets_.split(",") if nets_ else []
+        ref = next((r for r in sorted(comps, key=lambda r: (len(r), r)) if r not in where and
+                    r.rstrip("0123456789") == pre and (val is None or comps[r]["value"] == val) and
+                    all(pads.get((r, str(i + 1))) == n for i, n in enumerate(want))), None)
+        assert ref, ("no part for", pre, val, nets_)
+        g0 = geom(comps[ref]["footprint"], a)
+        box = (x + g0[0], y + g0[1], x + g0[2], y + g0[3])
+        for o, bo in boxes.items():
+            if o not in HOLES and box[0] < bo[2] - GAP and bo[0] + GAP < box[2] and box[1] < bo[3] - GAP and bo[1] + GAP < box[3]:
+                print(f"  hand placement: {ref} courtyard touches {o}")
+        put(ref, x, y, a, margin=0.02)
+        print(f"  {ref} = {pre} {val or ''} {nets_ or ''}")
+    # the video lanes from the ESD arrays to the coupling caps: the anchor placer keeps its parts out of them
+    for lane in ((-96.0, 95.7, -91.0, 105.5), (-88.6, 95.6, -78.6, 98.9), (-82.0, 93.3, -74.4, 95.6), (-88.6, 101.0, -81.8, 103.8)):
+        placed.add(lane)
     # ---- decoupling-cap anchors ---------------------------------------------------------
     fan = {}
     for (r, _), n in pads.items():
@@ -353,7 +567,7 @@ def main():
     g = np.arange(-16, 16.01, 0.25)
     gx, gy = np.meshgrid(g, g)
     offs = sorted(zip(gx.ravel(), gy.ravel()), key=lambda t: t[0] ** 2 + t[1] ** 2)
-    offs = [o for o in offs if o[0] ** 2 + o[1] ** 2 <= 256]
+    offs = np.array([o for o in offs if o[0] ** 2 + o[1] ** 2 <= 256])
 
     dist_report = []
 
@@ -363,15 +577,20 @@ def main():
         for a in (0, 90, 180, 270):
             gm = geom(fpid, a)
             dxp, dyp = gm[4][my_pad][0]
-            for ox, oy in offs:
-                x, y = ax + ox - dxp, ay + oy - dyp          # pad lands at anchor + offset
-                box = (x + gm[0] - GAP, y + gm[1] - GAP, x + gm[2] + GAP, y + gm[3] + GAP)
-                if not in_outline(box) or placed.hit(box):
-                    continue
-                d = (ox * ox + oy * oy) ** 0.5
+            # every offset at once (they are sorted by distance): the first free one is the nearest
+            x, y = ax + offs[:, 0] - dxp, ay + offs[:, 1] - dyp          # pad lands at anchor + offset
+            bx = np.stack([x + gm[0] - GAP, y + gm[1] - GAP, x + gm[2] + GAP, y + gm[3] + GAP], 1)
+            ok = outline_mask(bx)
+            P = placed.b
+            idx = np.nonzero(ok)[0]
+            free = ~np.any((bx[idx, 0, None] < P[:, 2]) & (P[:, 0] < bx[idx, 2, None]) &
+                           (bx[idx, 1, None] < P[:, 3]) & (P[:, 1] < bx[idx, 3, None]), axis=1)
+            idx = idx[free]
+            if len(idx):
+                k = idx[0]
+                d = float(np.hypot(*offs[k]))
                 if best is None or d < best[0] - 1e-9:
-                    best = (d, x, y, a)
-                break          # offs are sorted: first free spot for this rotation is its nearest
+                    best = (d, float(x[k]), float(y[k]), a)
         return best
 
     todo = sorted((r for r in comps if r not in where), key=lambda r: (not is_ic(r), r[0] in "RC" and r[0] != "C", r))

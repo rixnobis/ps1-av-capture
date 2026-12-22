@@ -1,4 +1,4 @@
-(kicad_sch (version 20260306) (generator "eeschema") (generator_version "10.0") (uuid "7b1d4e86-3a52-4c9f-8d07-1e5a9b3c6f22") (paper "A3") (title_block (title "ps1-av-hat: one-channel PS1 RGB + audio hat for CH32H417") (rev "A") (company "rixnobis"))
+(kicad_sch (version 20260306) (generator "eeschema") (generator_version "10.0") (uuid "7b1d4e86-3a52-4c9f-8d07-1e5a9b3c6f22") (paper "A3") (title_block (title "ps1-av-hat: one-channel PS1 RGB + audio hat for CH32H417") (rev "B") (company "rixnobis"))
 (lib_symbols
 
 )

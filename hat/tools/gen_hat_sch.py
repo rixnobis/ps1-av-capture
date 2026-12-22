@@ -17,6 +17,7 @@ import sch_board as SB  # noqa: E402
 from sch_board import stk  # noqa: E402
 
 L.PROJECT = "ps1-av-hat"
+L.REV = "B"
 
 # Deterministic UUIDs: sch_lib.uid() is random; override it at runtime with uuid5 over a stable key
 # (sheet name + ref + unit for symbols, sheet name + kind for the rest, plus a per-key counter).
@@ -63,6 +64,7 @@ ROOT_UUID = "7b1d4e86-3a52-4c9f-8d07-1e5a9b3c6f22"
 # ---------------------------------------------------------------- footprints, parts
 FP = {
     "R0402": "Resistor_SMD:R_0402_1005Metric",
+    "RN0402": "Resistor_SMD:R_Array_Convex_4x0402",
     "C0402": "Capacitor_SMD:C_0402_1005Metric",
     "C0603": "Capacitor_SMD:C_0603_1608Metric",
     "C0805": "Capacitor_SMD:C_0805_2012Metric",
@@ -116,11 +118,20 @@ BOARD = SB.Board(ROOT_UUID, {
     "power": ("Power", "power.kicad_sch", "Power from the dev-board headers", "A2"),
     "audio": ("Audio", "audio.kicad_sch", "PCM2903C USB audio", "A2"),
     "mcu": ("MCU", "mcu.kicad_sch", "CH32H417 dev-board headers and bus control", "A2"),
-}, {"U": 1, "J": 5}, FP, LCSC_PASSIVE)  # U1 TVP7002, J1 pigtail, J3 audio, J4/J5 board headers are assigned by hand
+}, {"U": 1, "J": 5}, FP, LCSC_PASSIVE, side_text=True)  # U1 TVP7002, J1 pigtail, J3 audio, J4/J5 board headers are assigned by hand
 heading, put, res, cap = BOARD.heading, BOARD.put, BOARD.res, BOARD.cap
 
 # ================================================================ input sheet
-SB.input_sheet(BOARD, "the FX3 project docs/design.md")
+# J1 and ESD channel order follow the layout: audio at the top next to the codec, then the video inputs in
+# the order the TVP7002 presents them (Y and CVBS on its north side, then G, R, B down the west side), so
+# no analog trace crosses another. The pigtail is wired to match (hat/README.md).
+SB.input_sheet(BOARD, "the FX3 project docs/design.md",
+               j1=("AIN_L", "AIN_R", "VIN_Y", "VIN_CVBS", "VIN_G", "VIN_R", "VIN_B"),
+               # flow-through: the clamp's NC pads 10, 9, 7, 6 carry on the channel opposite, so each trace runs
+               # straight under the part instead of around it
+               esd=({1: "VIN_G", 10: "VIN_G", 2: "VIN_R", 9: "VIN_R", 4: "VIN_B", 7: "VIN_B", 5: None},
+                    {1: "AIN_L_C", 10: "AIN_L_C", 2: "AIN_R_C", 9: "AIN_R_C", 4: "VIN_Y", 7: "VIN_Y",
+                     5: "VIN_CVBS", 6: "VIN_CVBS"}))
 
 # ================================================================ TVP7002 sheet
 # Only G[9:2] (Y) and B[9:2] (C) are used; R[9:2] and all bits below 2 are left open.
@@ -140,12 +151,25 @@ res("tvp", "2.2k", "TVP_PWDN", "GND")
 res("tvp", "2.2k", "I2C_SCL", "+3V3")
 res("tvp", "2.2k", "I2C_SDA", "+3V3")
 SB.tvp_oscillator(BOARD)
-heading("tvp", "Output bus: 22R series at the source, only the 16 bits used plus clock and syncs. "
-        "G[9:2] -> VD_Y0..7 (luma), B[9:2] -> VD_C0..7 (chroma); R[9:2] are unconnected.")
-for ch, name in (("G", "Y"), ("B", "C")):
-    for bit in range(2, 10):
-        res("tvp", "22", f"TVP_{ch}{bit}", f"VD_{name}{bit - 2}")
-SB.tvp_sync_series(BOARD)
+heading("tvp", "Output bus: 22R series at the source (SLEA084), only the 16 bits used plus clock and syncs. "
+        "4 x 0402 arrays: their 0.5 mm pitch is the TVP7002's, so each output runs straight into its "
+        "resistor. G[9:2] -> VD_Y7..0 (luma), B[9:2] -> VD_C7..0 (chroma); R[9:2] are unconnected.")
+
+
+def array4(pairs):
+    """One 4 x 22R array: pairs = [(TVP net, bus net)] for elements 1-8, 2-7, 3-6, 4-5."""
+    nets = {}
+    for i, (a, b) in enumerate(pairs):
+        nets[1 + i], nets[8 - i] = a, b
+    put("tvp", stk("Device", "R_Pack04"), "RN", "22 x4", nets, "RN0402", lcsc="C25499")
+
+
+# element 1 is at the right-hand end seen from the TVP7002's side of each array (hat placement)
+for ch, name in (("B", "C"), ("G", "Y")):
+    for bits in ((6, 7, 8, 9), (2, 3, 4, 5)):
+        array4([(f"TVP_{ch}{k}", f"VD_{name}{k - 2}") for k in bits])
+array4([("TVP_SOGOUT", "VD_SOG"), ("TVP_HSOUT", "VD_HS"), ("TVP_VSOUT", "VD_VS"), ("TVP_FIDOUT", "VD_FID")])
+res("tvp", "22", "TVP_DATACLK", "VD_PCLK")
 SB.tvp_decoupling(BOARD)
 
 # ================================================================ power sheet
@@ -199,18 +223,20 @@ SB.audio_sheet(BOARD, PCM)
 #     43 VD_HS     PA0      42 VD_VS    PA1      41 VD_FID   PA2      40 VD_SOG   PA3
 #     39 TVP_RESETn PA4     38 CAP_EN_N PA5
 #   J5 (U13): 1 MCU_OE_N PB12   2 UHSIF_WR_N PB13   3 UHSIF_CS_N PB14
-#     7 VD_Y0 PD10   8 VD_Y1 PD11   9 VD_Y2 PD12   10 VD_Y3 PD13   11 VD_Y4 PD14   12 VD_Y5 PD15
-#     13 VD_Y6 PF0   14 VD_Y7 PF1   15 VD_C0 PF2   16 VD_C1 PC6    17 VD_C2 PC7    18 VD_C3 PC8
-#     19 VD_C4 PC9   25 VD_C5 PA13  26 VD_C6 PA14  27 VD_C7 PA15
+#     UHSIF D0-D7 = chroma, D8-D15 = luma, so the 16-bit words land in memory as UYVY (Cb Y Cr Y). The
+#     other way round (YUY2) would cross the two byte groups over each other between U1 and J5.
+#     7 VD_C0 PD10   8 VD_C1 PD11   9 VD_C2 PD12   10 VD_C3 PD13   11 VD_C4 PD14   12 VD_C5 PD15
+#     13 VD_C6 PF0   14 VD_C7 PF1   15 VD_Y0 PF2   16 VD_Y1 PC6    17 VD_Y2 PC7    18 VD_Y3 PC8
+#     19 VD_Y4 PC9   25 VD_Y5 PA13  26 VD_Y6 PA14  27 VD_Y7 PA15
 J4_NETS = {1: None, 2: None, 3: None, 4: "GND", 5: "GND", 6: "GND", 7: "+5V", 8: "+5V", 9: "+5V",
            10: "+3V3", 11: "+3V3", 12: "+3V3", 13: "GND", 14: "GND", 15: "GND", 16: "GND",
            17: "MCU_RD_N", 18: "MCU_RDNE", 20: "MCU_WRNF", 24: "MCU_AF_N",
            28: "I2C_SDA", 29: "I2C_SCL", 30: "VD_PCLK", 43: "VD_HS", 42: "VD_VS", 41: "VD_FID",
            40: "VD_SOG", 39: "TVP_RESETn", 38: "CAP_EN_N"}
 J5_NETS = {1: "MCU_OE_N", 2: "UHSIF_WR_N", 3: "UHSIF_CS_N"}
-J5_NETS.update({7 + i: f"VD_Y{i}" for i in range(8)})
-J5_NETS.update({15 + i: f"VD_C{i}" for i in range(5)})
-J5_NETS.update({25: "VD_C5", 26: "VD_C6", 27: "VD_C7"})
+J5_NETS.update({7 + i: f"VD_C{i}" for i in range(8)})
+J5_NETS.update({15 + i: f"VD_Y{i}" for i in range(5)})
+J5_NETS.update({25: "VD_Y5", 26: "VD_Y6", 27: "VD_Y7"})
 SOCKET_NOTE = "Female 2.54 mm 3x19 socket to be sourced (no LCSC part chosen yet); mates with the Maker go header"
 for jref, jval, jnets in (("J4", "MAKERGO_U12", J4_NETS), ("J5", "MAKERGO_U13", J5_NETS)):
     heading("mcu", f"{jref}: Maker go CH32H417QEU6 header {jval[-3:]} (3x19, 2.54 mm, pins 1..57 column-wise). "
