@@ -13,6 +13,7 @@ from pathlib import Path
 
 SYMDIR = Path("/usr/share/kicad/symbols")
 PROJECT = "ps1-av-capture"
+REV = "A"              # title-block revision, overridden by the board generator
 
 
 def uid():
@@ -161,21 +162,35 @@ class Sheet:
             f' (effects (font (size {size} {size})) (justify left bottom)) (uuid "{uid()}"))')
 
     def place(self, sym, ref, value, x, y, nets, unit=1, footprint="", fields=(), dnp=False,
-              in_bom=True, path=None):
-        """nets: {pin_number: netname | None}. None draws a no-connect flag."""
+              in_bom=True, path=None, side_text=False):
+        """nets: {pin_number: netname | None}. None draws a no-connect flag.
+        side_text: keep reference and value off the net labels (beside a part with only vertical pins,
+        else past the label of a top or bottom pin)."""
         self.syms[sym.lib_id] = sym
         pin_uuids = " ".join(f'(pin "{n}" (uuid "{uid()}"))' for n in sym.pins)
         extra = " ".join(
             f'(property "{k}" "{esc(v)}" (at {fmt(x)} {fmt(y)} 0) (effects (font (size 1.27 1.27)) (hide yes)))'
             for k, v in fields)
         bx0, by0, bx1, by1 = sym.bbox(unit)
+        rx, ry, vx, vy = x + bx0, y - by1 - 3.81, x + bx0, y - by0 + 3.81
+        if side_text:
+            pins = [(p[2], nets.get(n)) for n, ps in sym.pins.items() for p in ps if p[3] in (unit, 0)]
+            if pins and {a for a, _ in pins} <= {90.0, 270.0}:
+                rx = vx = x + bx1 + 2.8
+                ry, vy = y - 1.3, y + 1.3
+            else:
+                past = {a: max((len(n or "") for b, n in pins if b == a), default=-1) for a in (90.0, 270.0)}
+                if past[270.0] >= 0:
+                    ry -= 3.0 + 0.95 * past[270.0]
+                if past[90.0] >= 0:
+                    vy += 3.0 + 0.95 * past[90.0]
         self.items.append(
             f'(symbol (lib_id "{sym.lib_id}") (at {fmt(x)} {fmt(y)} 0) (unit {unit})'
             f' (exclude_from_sim no) (in_bom {"yes" if in_bom else "no"}) (on_board yes)'
             f' (dnp {"yes" if dnp else "no"}) (uuid "{uid()}")'
-            f' (property "Reference" "{ref}" (at {fmt(x + bx0)} {fmt(y - by1 - 3.81)} 0)'
+            f' (property "Reference" "{ref}" (at {fmt(rx)} {fmt(ry)} 0)'
             f' (effects (font (size 1.27 1.27)) (justify left)))'
-            f' (property "Value" "{esc(value)}" (at {fmt(x + bx0)} {fmt(y - by0 + 3.81)} 0)'
+            f' (property "Value" "{esc(value)}" (at {fmt(vx)} {fmt(vy)} 0)'
             f' (effects (font (size 1.27 1.27)) (justify left)))'
             f' (property "Footprint" "{esc(footprint)}" (at {fmt(x)} {fmt(y)} 0)'
             f' (effects (font (size 1.27 1.27)) (hide yes)))'
@@ -210,5 +225,5 @@ class Sheet:
         sheet_uuid = root_uuid or self.uuid
         return (f'(kicad_sch (version 20260306) (generator "eeschema") (generator_version "10.0")'
                 f' (uuid "{sheet_uuid}") (paper "{self.paper}")'
-                f' (title_block (title "{esc(self.title)}") (rev "A") (company "rixnobis"))\n'
+                f' (title_block (title "{esc(self.title)}") (rev "{REV}") (company "rixnobis"))\n'
                 f'(lib_symbols\n{libs}\n)\n' + "\n".join(self.items) + "\n")

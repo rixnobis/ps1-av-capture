@@ -63,8 +63,10 @@ def build_pcm(footprint):
 
 # ---------------------------------------------------------------- sheets and placement
 class Board:
-    def __init__(self, root_uuid, sheets, refs, fp, lcsc_passive):
-        """sheets: {key: (name, file, title, paper)}; refs: the last hand-assigned number per prefix."""
+    def __init__(self, root_uuid, sheets, refs, fp, lcsc_passive, side_text=False):
+        """sheets: {key: (name, file, title, paper)}; refs: the last hand-assigned number per prefix;
+        side_text: see sch_lib.Sheet.place."""
+        self.side_text = side_text
         self.root_uuid = root_uuid
         self.sheets = {k: L.Sheet(*v) for k, v in sheets.items()}
         for s in self.sheets.values():
@@ -103,6 +105,8 @@ class Board:
         margin = 24.0 if angs & {0.0, 180.0} else 4.0       # side labels need room
         vmargin = 16.0 if angs & {90.0, 270.0} else 5.0     # labels above / below
         w, h = (x1 - x0) + 2 * margin, (y1 - y0) + 2 * vmargin
+        if self.side_text and angs and angs <= {90.0, 270.0}:
+            w += max(0.0, 1.2 * max(len(value), 4) - 1.0)
         if sh.cx + w > sh.bx0 + max(sh.bw, w) + 0.01:
             sh.cx, sh.cy, sh.rowh = sh.bx0, sh.cy + sh.rowh, 0.0
         x, y = sh.cx + margin - x0, sh.cy + vmargin + y1
@@ -116,7 +120,7 @@ class Board:
         if note:
             fields += (("Note", note),)
         sh.place(sym, ref, value, x, y, {str(k): v for k, v in nets.items()}, unit=unit,
-                 footprint=self.fp.get(fp, fp), fields=fields, dnp=dnp, path=sh.path,
+                 footprint=self.fp.get(fp, fp), fields=fields, dnp=dnp, path=sh.path, side_text=self.side_text,
                  in_bom=sym.lib_id != "Mechanical:MountingHole" and not sym.lib_id.startswith("power:"))
         sh.cx += w
         sh.rowh = max(sh.rowh, h)
@@ -185,24 +189,27 @@ class Board:
 
 
 # ================================================================ input sheet
-def input_sheet(b, pinout):
-    """pinout: where the multi-out pinout is documented, as seen from this board."""
+INPUT_J1 = ("VIN_R", "VIN_G", "VIN_B", "VIN_Y", "VIN_CVBS", "AIN_L", "AIN_R")   # J1 pins 1, 3, 5 ... 13
+INPUT_ESD = ({1: "VIN_R", 2: "VIN_G", 4: "VIN_B", 5: "VIN_CVBS"},
+             {1: "VIN_Y", 2: "AIN_L_C", 4: "AIN_R_C", 5: None})
+
+
+def input_sheet(b, pinout, j1=INPUT_J1, esd=INPUT_ESD):
+    """pinout: where the multi-out pinout is documented, as seen from this board. j1: signals on J1's odd
+    pins, in order; esd: the channel nets of the two clamps. Both follow the layout, so each board has its own."""
     b.heading("input", "PS1 AV multi-out via a short pigtail to a multi-AV male plug (pinout in "
               f"{pinout}). Multi-out +5V (pin 3) and S-Video C (pin 6) are not carried.")
     b.put("input", stk("Connector_Generic", "Conn_02x07_Odd_Even"), "J", "AV_PIGTAIL", {
-        1: "VIN_R", 2: "GND", 3: "VIN_G", 4: "GND", 5: "VIN_B", 6: "GND", 7: "VIN_Y", 8: "GND",
-        9: "VIN_CVBS", 10: "GND", 11: "AIN_L", 12: "GND", 13: "AIN_R", 14: "GND"}, "PHD14", ref="J1",
+        **{2 * i + 1: n for i, n in enumerate(j1)}, **{2 * i + 2: "GND" for i in range(7)}}, "PHD14", ref="J1",
         lcsc="C471471", dnp=True, note="Hand-soldered, not in the JLC assembly. JST PHD 2x7 (B14B-PHDSS), keyed and latching; each signal pairs with the ground beside it")
     b.heading("input", "75 ohm termination at the connector, then ESD, then AC coupling (TVP7002: 0.1 uF; "
               "SOG inputs: 1 nF). CVBS and Y also reach spare ADC inputs, so luma can be digitised.")
     for n in ("R", "G", "B", "CVBS", "Y"):
         b.res("input", "75", f"VIN_{n}", "GND")
     b.put("input", stk("Power_Protection", "TPD4E05U06DQA"), "D", "TPD4E05U06DQAR",
-          {1: "VIN_R", 2: "VIN_G", 4: "VIN_B", 5: "VIN_CVBS", 3: "GND", 8: "GND",
-           6: None, 7: None, 9: None, 10: None}, "USON10", lcsc="C138714")
+          {3: "GND", 8: "GND", 6: None, 7: None, 9: None, 10: None, **esd[0]}, "USON10", lcsc="C138714")
     b.put("input", stk("Power_Protection", "TPD4E05U06DQA"), "D", "TPD4E05U06DQAR",
-          {1: "VIN_Y", 2: "AIN_L_C", 4: "AIN_R_C", 5: None, 3: "GND", 8: "GND",
-           6: None, 7: None, 9: None, 10: None}, "USON10", lcsc="C138714",
+          {3: "GND", 8: "GND", 6: None, 7: None, 9: None, 10: None, **esd[1]}, "USON10", lcsc="C138714",
           note="Audio channels sit after the coupling cap, where the signal rides on VCOM")
     b.cap("input", "100n", "VIN_R", "TVP_RIN1")
     b.cap("input", "100n", "VIN_G", "TVP_GIN1")
