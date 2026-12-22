@@ -14,13 +14,16 @@ grounds beside them. This is not the order of the FX3 board's J1.
 UHSIF D0-D7 carry chroma and D8-D15 luma, so 16-bit words land in memory as UYVY.
 
 ## Mechanics
-- The hat plugs on the dev board through two 3x19 2.54 mm headers (J4 = board U12, J5 = board U13)
-  and sits 8-11 mm above it. Geometry comes from the board DXF (`tools/mg_dxf_geometry.json`,
-  made by `tools/extract_mg_dxf.py`). J4 = U12 was confirmed on the dev board's silkscreen.
+- The hat plugs onto the dev board through two 3x19 2.54 mm female sockets (J4 = board U12, J5 = board
+  U13). The dev board's male header pins point DOWN from its underside, so the hat mounts UNDERNEATH the
+  dev board (hat face up, sockets on the hat's top side), about 8.5 mm below it. It does NOT sit above the
+  board. The pad-to-pin map is verified correct for this (43/43, see docs/review-rev-b.md). OPEN, for the
+  review: in this under-board stack J1 (AV in), J3 (USB-C) and D3 (LED) land in the ~8.5 mm inter-board
+  gap and are not reachable where they sit now; relocating them is a rev-C decision, not settled here.
+  Geometry comes from the board DXF (`tools/mg_dxf_geometry.json`, `tools/extract_mg_dxf.py`). J4 = U12
+  confirmed on the dev board's underside silkscreen.
 - The outline keeps 1 mm clear of the dev board's tall parts (barrel jack, screw terminal, RJ45,
   USB-A). The headers run to x = -37.5 (DXF) but the RJ45 starts at -43.1, so the outline is
   notched between two ears; the ears carry the two right-hand mounting holes.
 - All four M3 holes of the dev board fall inside the hat outline (H1-H4 match them, 3.2 mm).
-  Use standoffs of the header-stack height; the headers are not the only support.
-- The dev board's tact switches and LEDs near its
-  lower-left corner are covered by the hat.
+  Use standoffs of the socket-stack height; the sockets are not the only support.

@@ -77,8 +77,9 @@ J4/J5 dev-board sockets (the BOM hole: they had no part, so neither JLC nor any 
   KH-2.54FH-1X19P-H8.5 (C2932678), 8.5 mm mating height (fits the 8-11 mm standoff), stock 2446, $0.19/ea;
   6 strips/board x 2 = 12 strips, about $2.30 loose. Same JLC/LCSC order.
 - J4, J5 and J1 are HAND-FITTED (through-hole), not part of the JLC assembly.
-- Mounting side to VERIFY before order: the socket footprint sits on F.Cu, but the hat mounts above the
-  dev board with its sockets mating downward ("sockets on this side" is on B.SilkS), which usually puts
+- Mounting (settled, see the pin map section): the hat mounts UNDER the dev board, face up, sockets on
+  the hat top. The socket footprint layer does not matter for a through-hole part; what matters is the pin
+  map, verified 43/43. The hat does NOT mount above ("sockets on this side" is on B.SilkS), which usually puts
   the socket body on B.Cu. Confirm the intended side and that pin-1 / column numbering is mirrored right
   for it against the dev board U12/U13 map. This is a layout question, not changed here while under review.
 
