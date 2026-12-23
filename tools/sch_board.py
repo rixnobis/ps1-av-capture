@@ -395,10 +395,12 @@ def audio_i2s_sheet(b, adc):
     b.cap("audio", "100n", "AUD_OSC_VDD")
     b.res("audio", "22", "AUD_OSC", "AUD_SCKI")
     b.heading("audio", "I2S to the CH32H417 SAI block B, 22R at the source: SD PF6, SCK PF8, FS PF9 (all AF6). "
+              "FS is delayed by about 90 ns: the SAI needs it to change after BCK falls, and the ADC may do it 10 ns before. "
               "FS also goes to PA7 (TIM10_CH2, AF9), so a timer can stamp it against VSYNC on PA1 (TIM9_CH2).")
     b.res("audio", "22", "AUD_DOUT", "SAI_SD")
     b.res("audio", "22", "AUD_BCK", "SAI_SCK")
-    b.res("audio", "22", "AUD_LRCK", "SAI_FS")
+    b.res("audio", "2k", "AUD_LRCK", "SAI_FS")
+    b.cap("audio", "33p", "SAI_FS")
     b.heading("audio", "Line input: 10 uF coupling, then 100R and 10 nF at the pin (SLAS831D Figure 61). Full scale "
               "is 2.1 Vrms, so the PS1's line level goes in without a divider. The pins bias to AVDD/2.")
     for ch in ("L", "R"):

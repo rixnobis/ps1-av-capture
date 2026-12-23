@@ -25,7 +25,7 @@ PURPOSE = {
     "GREEN": "power LED", "AV_PIGTAIL": "AV input header, hand-soldered",
     "2.2u/L_Sunlord_SWPA4030S": "buck inductor", "600R": "supply beads: AVDD, PLL, ADC, oscillators",
     "22 x4": "series termination on the TVP7002 data and sync outputs",
-    "22": "series: DATACLK, audio clock and I2S", "75": "video input termination", "1n": "sync-on-green coupling",
+    "22": "series: DATACLK, audio clock and I2S", "2k": "I2S word clock delay", "33p": "I2S word clock delay", "75": "video input termination", "1n": "sync-on-green coupling",
     "10n": "unused analog inputs, oscillator bypass, audio low-pass", "4.7n": "TVP7002 H-PLL filter",
     "100": "audio low-pass", "1.5k": "H-PLL filter", "2.2k": "I2C pull-ups, reset and PWDN pull-downs",
     "10k": "buck feedback, ADC INT and gate pull-ups", "22.6k 1%": "buck feedback",

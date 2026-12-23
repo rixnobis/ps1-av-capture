@@ -19,6 +19,21 @@ leaves on the same USB 3 cable as the video. The TVP7002 and the video routing a
 - Hardware-controlled master mode: MD1:MD0 = 01 (512 fs), MD4 low (I2S), MD3 low (FIR), MD6:MD5:MD2 = 000
   (VINL1/VINR1 at 0 dB). SCKI comes from a 24.576 MHz oscillator, 512 x 48 kHz.
 
+## I2S word clock delay
+
+The CH32H417's SAI block, receiving as a slave, only locks when the word clock changes after the bit clock has
+fallen. Measured on a CH32H417 with the pins this hat uses (PF6, PF8, PF9): 10 ns after works, at the same time or
+earlier gives a frame error on every frame and no data at all. The data line has no such limit. The PCM1860 changes
+LRCK between 10 ns before and 20 ns after the falling edge (SLAS831D 7.12), so a direct connection is not safe.
+
+R20 is therefore 2k with 33 pF to ground on the MCU side, about 90 ns with the two MCU pins on the net. With logic
+thresholds anywhere from 30 to 70 % of 3.3 V, LRCK arrives 20 to 130 ns after the falling edge, inside the 163 ns
+half period of BCK. The timestamp input PA7 sees the same constant delay.
+
+The same test ran the receiver at 46 to 48 kHz stereo beside a 16-bit video intake at up to 131 MB/s, 10 seconds per
+setting: every word in sequence, no overruns, and a control with one flipped bit per 60 words reported each of them.
+A real PCM1860, and USB 3 transmitting at the same time, have not been tested.
+
 ## Decoupling and grounds, against SLAS831D Table 25, Figure 64 and section 12
 
 Distances are pad centre to pin centre, all on the ADC's own layer.
@@ -50,7 +65,8 @@ been measured. If it shows up on the first board, the buck is the part to move.
 ## Hand-soldered pads
 
 J1, J4 and J5 are through-hole and soldered by hand, 128 pins a board. Every ground pad on them has thermal
-spokes, three or four a layer, on all four copper layers, counted on the gerbers.
+spokes, three or four a layer, counted on the gerbers. The one exception is J4.15, which does not touch the ground
+fill on the underside at all.
 
 The supply pins J4 7 to 12 (+5V and +3V3) have no spokes. They sit on inner strips 1.2 mm wide, narrower than the
 1.65 mm pad, so they solder like a pad on a wide track. Spokes there would cut the strip and put the whole rail through

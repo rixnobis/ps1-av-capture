@@ -117,10 +117,10 @@ The pigtail wiring and the capture firmware follow `hat/README.md`, not the FX3 
 ## Open questions for the review
 1. Surface finish: OSP ($8 bare, but forces Standard PCBA), LeadFree HASL ($13.10, allows Economic), or
    ENIG ($25.10, allows Economic). ENIG suits the 0.5 mm HTQFP-100 and 0.4 mm-pad USON pads.
-2. EP vias are left open (not tented or plugged), with paste kept off them. SLMA002H prefers plugged
-   vias, or a component-side solder-mask cap (via + 0.1 mm), to stop solder wicking from the EP; it
-   warns that bottom-side tenting increases voiding. Open vias with the paste windowpaned off the holes
-   is the pragmatic JLC-assembly choice; the assembler decides.
+2. EP vias are not plugged, and paste is kept off them. They are open on the component side, inside the EP, and
+   the bottom solder mask covers them (no openings there in the gerbers). SLMA002H prefers plugged vias, or a
+   component-side solder-mask cap (via + 0.1 mm), to stop solder wicking from the EP; it warns that covering
+   the underside increases voiding. Keeping the paste off the holes is the choice made here; the assembler decides.
 3. CPL rotations were tuned by eye against JLC's placement preview, which could only place the in-stock
    parts. U1, U3 and U4 were out of stock, so the preview could not place them and their rotations are
    UNCHECKED; U6 (TLV75533) also wants a second look (a half-turn from its SOT-23-5 siblings).
