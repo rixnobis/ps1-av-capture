@@ -27,8 +27,6 @@ from pcbnew import FromMM as MM, ToMM as TOMM
 
 HAT = Path(__file__).resolve().parent.parent
 L1, IN1, IN2, L4 = pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu
-POUR = ("+3V3", "+5V", "+2V5", "+3V3A", "+1V9D", "TVP_AVDD", "AUD_AVDD", "TVP_PLLVDD", "OSC_VDD",
-        "+1V9A", "AUD_OSC_VDD")
 TVP = "U1"
 
 
@@ -225,7 +223,6 @@ def main(path):
         for q in (t.GetStart(), t.GetEnd()):
             nodes[(t.GetNetCode(), t.GetLayer(), q.x, q.y)].append(t)
     free = defaultdict(int)
-    bends = []
     for (nc, lay, x, y), lst in nodes.items():
         if len(lst) != 2:
             continue
@@ -237,33 +234,9 @@ def main(path):
         fb = b.GetEnd() if (b.GetStart().x, b.GetStart().y) == (x, y) else b.GetStart()
         cr = (fa.x - x) * (fb.y - y) - (fa.y - y) * (fb.x - x)
         if abs(cr) > 1e-4 * (fa - q).EuclideanNorm() * (fb - q).EuclideanNorm():
-            bends.append((nc, lay, x, y))
             free[pcbnew.LayerName(lay) if hasattr(pcbnew, "LayerName") else board.GetLayerName(lay)] += 1
     print("[5 bends] unfixed bends: " + ", ".join(f"{k} {v}" for k, v in sorted(free.items())) +
           f"; segments: {len(tracks)}")
-    # pre-prune check: which of these bends sit next to router copper the prune later removed (the
-    # thing the bend went around is gone, so the bend is pointless)
-    pre = HAT / "build" / "route.kicad_pcb"
-    if pre.exists():
-        pb = pcbnew.LoadBoard(str(pre))
-        now = {(t.GetNetname(), t.GetLayer(), min((t.GetStart().x, t.GetStart().y), (t.GetEnd().x, t.GetEnd().y)),
-                max((t.GetStart().x, t.GetStart().y), (t.GetEnd().x, t.GetEnd().y))) for t in tracks}
-        gone = [t for t in pb.GetTracks() if t.GetClass() == "PCB_TRACK" and
-                (t.GetNetname(), t.GetLayer(), min((t.GetStart().x, t.GetStart().y), (t.GetEnd().x, t.GetEnd().y)),
-                 max((t.GetStart().x, t.GetStart().y), (t.GetEnd().x, t.GetEnd().y))) not in now and
-                t.GetNetname() in ("GND",) + tuple(POUR)]
-        hits = []
-        for nc, lay, x, y in bends:
-            q = pcbnew.VECTOR2I(x, y)
-            for g in gone:
-                if g.GetLayer() == lay and g.GetNetCode() != nc and \
-                        pcbnew.SHAPE.Collide(seg_shape(g), pcbnew.SHAPE_CIRCLE(q, 1), MM(0.6)):
-                    hits.append((board.FindNet(nc).GetNetname() if hasattr(board, "FindNet") else nc,
-                                 board.GetLayerName(lay), TOMM(x), TOMM(y), g.GetNetname()))
-                    break
-        print(f"    pre-prune: router wires the prune removed: {len(gone)}; bends within 0.6 mm of one: {len(hits)}")
-        for h in hits[:20]:
-            print(f"        {h[0]} {h[1]} ({h[2]:.3f},{h[3]:.3f}) beside removed {h[4]}")
 
     # ---- 6 EP paste
     u = fps.get(TVP)
