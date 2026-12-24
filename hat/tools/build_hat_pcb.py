@@ -371,6 +371,8 @@ def add_silk(board):
         p1x, p1y = jc[0] - 22.86, jc[1] + 2.54
         for lay in (pcbnew.B_SilkS, pcbnew.F_SilkS):
             text(lay, p1x - 1.9, p1y, "1", 1.0, True, pcbnew.GR_TEXT_H_ALIGN_CENTER)
+    d5 = board.FindFootprintByReference("D5").GetPosition()       # the power LED
+    text(pcbnew.F_SilkS, pcbnew.ToMM(d5.x) - OFFX + 0.8, pcbnew.ToMM(d5.y) - OFFY + 2.3, "PWR", 0.8, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)
     # header power / bus column labels on B.SilkS (the reachable face), beside the socket rows
     for col, n in ((1, "GND"), (2, "5V"), (3, "3V3"), (4, "GND")):
         text(pcbnew.B_SilkS, COL0_X + PITCH * col, J4C[1] + PITCH + 1.9, n, 0.8, False, pcbnew.GR_TEXT_H_ALIGN_CENTER)

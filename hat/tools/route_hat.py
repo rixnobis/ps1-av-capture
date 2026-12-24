@@ -60,6 +60,7 @@ def class_width_fn(pcb):
             if fnmatch.fnmatchcase(net, pat["pattern"]):
                 return widths[pat["netclass"]]
         return widths["Default"]
+    width.classes = set(widths.values())
     return width
 
 
@@ -531,6 +532,181 @@ def stitch(r, segs, vias, pitch=5.0):
     return got
 
 
+def straighten(r, segs, vias):
+    """Shorten tracks that still go round something no longer there (rev B copper kept in rev C) or that the router
+    left with a needless dodge: any stretch between two corners becomes the direct way in 45 degree steps where that
+    is shorter and keeps every clearance of the router problem. Pads, vias and branches stay where they are. The QUIET nets
+    are left alone: the router bends those to keep them away from others."""
+    name = {str(i + 1): n for i, n in enumerate(sorted(n for n in r.nets if n))}
+    obst = {0: [], 2: []}           # layer -> (net, clearance, shape, box)
+
+    def add(net, layers, clr, poly):
+        bb = poly.BBox()
+        box = [TOMM(v) for v in (bb.GetX(), bb.GetY(), bb.GetRight(), bb.GetBottom())]
+        for L in layers:
+            obst[L].append((net, clr, poly, box))
+    for line in (BUILD / "pf.txt").read_text().splitlines():
+        t = line.split()
+        if t[0] == "shape" and float(t[3]) >= 0:
+            poly = pcbnew.SHAPE_POLY_SET()
+            poly.NewOutline()
+            for x, y in zip(t[5::2], t[6::2]):
+                poly.Append(MM(float(x)), MM(float(y)))
+            add(name.get(t[1], ""), [L for L in (0, 2) if int(t[2]) >> L & 1], CLR + float(t[3]), poly)
+    for net, x, y in vias:
+        add(net, (0, 2), CLR, _capsule((x, y), (x, y), VIA_D / 2))
+    for net, L, w, a, b in segs:
+        if L == 1:
+            add(net, (2,), CLR + 0.05, _capsule(a, b, w / 2))
+
+    def loud(n, keys):
+        return any(fnmatch.fnmatchcase(n, k) for k in keys)
+
+    def clear(net, w, pts, room, near):
+        """No obstacle too near; a quiet net and any other come no closer than room (mm)."""
+        quiet = loud(net, QUIET)
+        for a, b in zip(pts, pts[1:]):
+            cap = _capsule(a, b, w / 2)
+            box = min(a[0], b[0]) - w / 2, min(a[1], b[1]) - w / 2, max(a[0], b[0]) + w / 2, max(a[1], b[1]) + w / 2
+            for n, clr, poly, o in near:
+                c = max(clr, room) if n and n != "GND" and (quiet or loud(n, QUIET)) else clr
+                if o[0] < box[2] + c and o[2] > box[0] - c and o[1] < box[3] + c and o[3] > box[1] - c and \
+                        poly.Collide(cap, MM(c - 0.002)):
+                    return False
+        return True
+
+    def length(pts):
+        return sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
+
+    def turn(a, b, c):
+        """Direction change at b, degrees"""
+        d = math.degrees(math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0]))
+        return abs((d + 180) % 360 - 180)
+
+    def direct(a, b):
+        """Shortest ways from a to b in 45 degree steps: one corner, then the straight or the diagonal piece in the middle"""
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        m, l = min(abs(dx), abs(dy)), abs(abs(dx) - abs(dy))
+        d = math.copysign(1, dx), math.copysign(1, dy)
+        e = (d[0], 0) if abs(dx) > abs(dy) else (0, d[1])
+        for u, v, first, then in ((m, l, d, e), (l, m, e, d)):
+            for t in [0.0] + [0.1 * n for n in range(1, int(u / 0.1))]:
+                t = round(t / GRID) * GRID
+                p = [a, (a[0] + first[0] * t, a[1] + first[1] * t)]
+                p.append((p[1][0] + then[0] * v, p[1][1] + then[1] * v))
+                p.append(b)
+                p = [(round(x, 4), round(y, 4)) for x, y in p]
+                yield [q for n, q in enumerate(p) if not n or math.dist(q, p[n - 1]) > 1e-3]
+                if v < 1e-3 or u < 1e-3:
+                    break
+    own = {}
+    for _, p in r.pads():
+        for k, layer in ((0, L1), (2, L4)):
+            if wired(p) and p.IsOnLayer(layer):
+                own.setdefault((p.GetNetname(), k), []).append(p.GetEffectiveShape(layer))
+
+    def touched(net, L, pts):
+        """Pads of the net the centre line runs into: a track may feed a pad on its way past."""
+        return {i for i, sh in enumerate(own.get((net, L), [])) for a, b in zip(pts, pts[1:])
+                if pcbnew.SHAPE.Collide(sh, pcbnew.SHAPE_SEGMENT(v2(*a), v2(*b), 0), 0)}
+    # chains of tracks between pads, vias and branches
+    key = lambda q: (round(q[0], 3), round(q[1], 3))
+    chains, other = [], []
+    byn = {}
+    for s in segs:
+        if s[1] == 1 or s[0] == "GND" or loud(s[0], QUIET):
+            other.append(s)
+        else:
+            byn.setdefault((s[0], s[1], s[2]), []).append((key(s[3]), key(s[4])))
+    held = {(n, key((x, y))) for n, x, y in vias}
+    tips = {(n, key(b)) for n, L, a, b, w in r.fixed}
+    for (net, L, w), es in sorted(byn.items()):
+        at = {}
+        for i, (a, b) in enumerate(es):
+            at.setdefault(a, []).append(i)
+            at.setdefault(b, []).append(i)
+        mix = {q for (n2, L2, w2), es2 in byn.items() if (n2, L2) == (net, L) and w2 != w for e in es2 for q in e}
+        hit = lambda q: bool(touched(net, L, [q, q]))
+        ends = {q for q, e in at.items() if len(e) != 2 or (net, q) in held or q in mix or hit(q)}
+        # a branch may also start in the middle of a track
+        mid = {q for q in ends for a, b in es if q not in (a, b) and seg_dist(q, a, b) < 0.01}
+        used = set()
+        for q0 in sorted(ends) + sorted(at):
+            for i in at[q0]:
+                if i in used:
+                    continue
+                pts, q, k = [q0], q0, i
+                while True:
+                    used.add(k)
+                    q = es[k][1] if es[k][0] == q else es[k][0]
+                    pts.append(q)
+                    nx = [j for j in at[q] if j not in used]
+                    if q in ends or not nx:
+                        break
+                    k = nx[0]
+                chains.append([net, L, w, pts, {m for m in mid if any(seg_dist(m, a, b) < 0.01 for a, b in zip(pts, pts[1:]))}])
+    live = {0: [], 2: []}
+    for net, L, w, a, b in other:          # tracks that stay
+        if L != 1:
+            add(net, (L,), CLR, _capsule(a, b, w / 2))
+
+    def relive():
+        live[0], live[2] = [], []
+        for net, L, w, pts, _ in chains:
+            for a, b in zip(pts, pts[1:]):
+                p = _capsule(a, b, w / 2)
+                bb = p.BBox()
+                live[L].append((net, CLR, p, [TOMM(v) for v in (bb.GetX(), bb.GetY(), bb.GetRight(), bb.GetBottom())]))
+    relive()
+    total = {}
+    for _ in range(20):
+        moved = False
+        for c in chains:
+            net, L, w, pts, mid = c
+            n, best = len(pts), None
+            x0, x1 = min(q[0] for q in pts) - 3.5, max(q[0] for q in pts) + 3.5
+            y0, y1 = min(q[1] for q in pts) - 3.5, max(q[1] for q in pts) + 3.5
+            near = [o for o in obst[L] + live[L] if (o[0] != net or not net) and o[3][0] < x1 and o[3][2] > x0 and o[3][1] < y1 and o[3][3] > y0]
+            free = lambda q: (net, q) not in tips and key(q) not in {key(e) for d in chains if d is not c and d[0] == net and d[1] == L for e in (d[3][0], d[3][-1])}
+            for i, j in sorted(((i, j) for i in range(n - 2) for j in range(i + 2, n)), key=lambda e: e[1] - e[0]):      # the smallest change first
+                old = length(pts[i:j + 1])
+                if any(seg_dist(m, a, b) < 0.01 for m in mid for a, b in zip(pts[i:j + 1], pts[i + 1:j + 1])):
+                    continue
+                if (i == 0 and not free(pts[0])) or (j == n - 1 and not free(pts[-1])):
+                    continue
+                room = None
+                for new in direct(pts[i], pts[j]):
+                    gain = old - length(new)
+                    line = pts[max(i - 1, 0):i] + new + pts[j + 1:j + 2]
+                    bends = sum(turn(*q) > 1 for q in zip(line, line[1:], line[2:]))
+                    if gain < 0.1 or best and (gain < best[0] - 0.01 or gain < best[0] + 0.01 and (j - i > best[2] - best[1] or bends >= best[4])):
+                        continue
+                    if i and turn(pts[i - 1], *new[:2]) > 46 or j < n - 1 and turn(*new[-2:], pts[j + 1]) > 46:
+                        continue
+                    if not touched(net, L, pts[i:j + 1]) <= touched(net, L, new):
+                        continue
+                    if room is None:
+                        lo, hi = 3, 60          # the room the old stretch keeps, in 0.05 mm steps
+                        while lo < hi:
+                            k = (lo + hi + 1) // 2
+                            lo, hi = (k, hi) if clear(net, w, pts[i:j + 1], k / 20, near) else (lo, k - 1)
+                        room = lo / 20
+                    if clear(net, w, new, room, near):
+                        best = gain, i, j, new, bends
+            if best:
+                g, i, j, new, _ = best
+                print(f"straightened {net} {'F.Cu' if L == 0 else 'B.Cu'}: {pts[i:j + 1]} -> {new}, {g:.2f} mm shorter")
+                q = pts[:i] + new + pts[j + 1:]
+                c[3] = q[:1] + [b for a, b, e in zip(q, q[1:], q[2:]) if turn(a, b, e) > 1] + q[-1:]
+                total[net] = total.get(net, 0) + g
+                moved = True
+                relive()
+        if not moved:
+            break
+    print("nets straightened:", {k: round(v, 2) for k, v in sorted(total.items())})
+    return other + [(net, L, w, a, b) for net, L, w, pts, _ in chains for a, b in zip(pts, pts[1:])]
+
+
 def route():
     board = pcbnew.LoadBoard(str(PCB))
     assert not list(board.GetTracks()) and not list(board.Zones()), "route needs the unrouted board from build_hat_pcb.py"
@@ -555,6 +731,7 @@ def route():
             vias.append((name[int(t[1])], float(t[2]), float(t[3])))
     segs += r.keep_segs
     vias += r.keep_vias
+    segs = straighten(r, segs, vias)
     strips = {}
     for net, L, w, a, b in segs:
         if L == 1:

@@ -3,6 +3,9 @@
 Rev C drops all USB from the hat and brings the line audio in through a TI PCM1860 ADC over I2S, so sound
 leaves on the same USB 3 cable as the video. The TVP7002 and the video routing are rev B's.
 
+The gerbers and drill files are in `hat/fab/ps1-av-hat-gerbers.zip`. The renders are in `hat/renders/`, the schematic is
+`hat/schematic.pdf` and the priced parts list is `hat/docs/bom.md`.
+
 ## Audio ADC: PCM1860
 
 - The first candidate, the PCM1808, needs 4.5-5.5 V on VCC, and the dev board's 5 V header rail has not been
