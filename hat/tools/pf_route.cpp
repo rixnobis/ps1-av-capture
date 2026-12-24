@@ -80,6 +80,17 @@ static const vector<pair<int, int>> &disc(double r) {
 }
 
 static vector<uint32_t> seen; static uint32_t seenE = 0;
+// add the cells within r mm of x, y that this pass (seenE) has not added yet
+static void cover(int cx, int cy, double r, int tag, vector<pair<int, int>> &out) {
+    for (auto &d : disc(r)) {
+        int x = cx + d.first, y = cy + d.second;
+        if (x < 0 || y < 0 || x >= W || y >= H) continue;
+        int q = cellOf(x, y);
+        if (seen[q] == seenE) continue;
+        seen[q] = seenE;
+        out.push_back({tag, q});
+    }
+}
 static void stampPath(Net &n) {
     n.stamps.clear(); n.nearst.clear();
     if (n.paths.empty()) return;
@@ -100,26 +111,12 @@ static void stampPath(Net &n) {
             else if (a.L == L) r = n.w[L] / 2 + CLR + halfw(c);
             else if (c != 0 && ((a.L == 1 && L == 2) || (a.L == 2 && L == 1))) r = n.w[a.L] / 2 + CLR + 0.05 + halfw(c);
             else continue;
-            for (auto &d : disc(r)) {
-                int x = a.x + d.first, y = a.y + d.second;
-                if (x < 0 || y < 0 || x >= W || y >= H) continue;
-                int q = cellOf(x, y);
-                if (seen[q] == seenE) continue;
-                seen[q] = seenE;
-                n.stamps.push_back({mi(L, c), q});
-            }
+            cover(a.x, a.y, r, mi(L, c), n.stamps);
         }
     }
     if (n.halo || n.aggr) for (int L = 0; L < NL; L += 2) {
         ++seenE;
-        for (auto &a : it) if (a.via || a.L == L) for (auto &d : disc(1.6)) {
-            int x = a.x + d.first, y = a.y + d.second;
-            if (x < 0 || y < 0 || x >= W || y >= H) continue;
-            int q = cellOf(x, y);
-            if (seen[q] == seenE) continue;
-            seen[q] = seenE;
-            n.nearst.push_back({L, q});
-        }
+        for (auto &a : it) if (a.via || a.L == L) cover(a.x, a.y, 1.6, L, n.nearst);
     }
     for (auto &s : n.stamps) occ[s.first][s.second]++;
     for (auto &s : n.nearst) (n.halo ? nearA : nearN)[s.first][s.second]++;

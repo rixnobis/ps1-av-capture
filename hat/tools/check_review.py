@@ -15,8 +15,6 @@
 Prints one block per item and exits 0; it is a census, the build gates on DRC and the plane check.
 usage: check_review.py [board.kicad_pcb]
 """
-import fnmatch
-import json
 import math
 import sys
 from collections import defaultdict
@@ -25,21 +23,11 @@ from pathlib import Path
 import pcbnew
 from pcbnew import FromMM as MM, ToMM as TOMM
 
+from route_hat import class_width_fn, fine_pitch
+
 HAT = Path(__file__).resolve().parent.parent
 L1, IN1, IN2, L4 = pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu
 TVP = "U1"
-
-
-def class_widths(pcb):
-    d = json.loads(Path(pcb).with_suffix(".kicad_pro").read_text())["net_settings"]
-    widths = {c["name"]: c["track_width"] for c in d["classes"]}
-
-    def width(net):
-        for pat in d.get("netclass_patterns", []):
-            if fnmatch.fnmatchcase(net, pat["pattern"]):
-                return widths[pat["netclass"]]
-        return widths["Default"]
-    return width, set(widths.values())
 
 
 def seg_shape(t):
@@ -55,20 +43,9 @@ def pad_at(pads, layer, q):
     return None
 
 
-def fine_pitch(fp):
-    smd = [p for p in fp.Pads() if p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD and p.GetNumber()]
-    if len(smd) < 8:
-        return None
-    best = 1e9
-    for i, a in enumerate(smd):
-        for b in smd[i + 1:i + 3]:
-            best = min(best, TOMM((a.GetPosition() - b.GetPosition()).EuclideanNorm()))
-    return best if 0.3 <= best <= 0.65 else None
-
-
 def main(path):
     board = pcbnew.LoadBoard(str(path))
-    width, cls = class_widths(path)
+    width = class_width_fn(path)
     tracks = [t for t in board.GetTracks() if t.GetClass() == "PCB_TRACK"]
     vias = [pcbnew.Cast_to_PCB_VIA(t) for t in board.GetTracks() if t.GetClass() == "PCB_VIA"]
     pads = [p for fp in board.GetFootprints() for p in fp.Pads()]
@@ -86,7 +63,7 @@ def main(path):
             if neck and t.GetLength() <= MM(1.2):
                 necks += 1
                 continue
-            if w not in cls:
+            if w not in width.classes:
                 odd.add(w)
         byn[t.GetNetname()].add(w)
     multi = sorted(n for n, s in byn.items() if len(s) > 1)
