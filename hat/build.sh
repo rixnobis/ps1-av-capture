@@ -36,8 +36,8 @@ awk '/^(ACUTE|SHORT|NECKED|OVERLAP|DANGLING|ZERO-LEN)/ {c[$1]++} END {for (k in 
 if grep -qE '^(DANGLING|ZERO-LEN)' build/geometry.txt; then GEO_FAIL=1; fi
 python3 tools/check_plane.py ps1-av-hat.kicad_pcb 2> >(grep -v "swig/python detected" >&2) || PLANE_FAIL=1
 python3 tools/render_route.py 2> >(grep -v "swig/python detected" >&2)
-python3 tools/check_review.py ps1-av-hat.kicad_pcb > build/review.txt 2> >(grep -v "swig/python detected" >&2) || true
-grep -E '^\[' build/review.txt
+python3 tools/check_review.py ps1-av-hat.kicad_pcb > build/review.txt 2> >(grep -v "swig/python detected" >&2) || echo "check_review.py failed: a report, not a gate"
+grep -E '^\[' build/review.txt || true
 python3 tools/check_tvp.py ps1-av-hat.kicad_pcb 2> >(grep -v "swig/python detected" >&2) > build/tvp.txt; cat build/tvp.txt
 if [ -n "${DRC_FAIL:-}${GEO_FAIL:-}${PLANE_FAIL:-}" ]; then echo "hat build: routing gates FAILED"; exit 1; fi
 echo "hat build ok"
