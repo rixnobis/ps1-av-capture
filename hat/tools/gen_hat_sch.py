@@ -137,9 +137,9 @@ SB.input_sheet(BOARD, "the FX3 project docs/design.md",
 # ================================================================ TVP7002 sheet
 # Only G[9:2] (Y) and B[9:2] (C) are used; R[9:2] and all bits below 2 are left open.
 tvp_nets = SB.tvp_nets("GB")
-heading("tvp", "TVP7002 on 3.3 V IOVDD. The H417 VIO18 rail MUST be 3.3 V (Maker go R39 fitted 0R, or "
-        "firmware PWR_CTLR VIO18=3.3V) before RESETB is released: TVP IOVDD is 3.3 V and the VIO18 pins "
-        "are not 5V/over-voltage tolerant.")
+heading("tvp", "TVP7002 on 3.3 V IOVDD. The H417 VIO18 rail MUST be 3.3 V from power-up: fit 0R at "
+        "R39 of the Maker go before the hat is plugged in. The VIO18 pins take at most VIO18 + 0.3 V, and "
+        "R9, R10, R27 and R28 pull four of them to +3V3 before any firmware runs.")
 heading("tvp", "Sync comes from SOGIN (composite or luma; the PS1 has no sync pin), so the "
         "digital HSYNC/VSYNC inputs are grounded as unused. I2C address B8h (I2CA low).")
 SB.tvp_part(BOARD, TVP, tvp_nets)

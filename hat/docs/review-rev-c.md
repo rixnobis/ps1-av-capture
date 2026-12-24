@@ -82,9 +82,11 @@ ground plane between the J4 pins. Probe those nets on J4's own solder joints: 18
 
 ## Carried over from rev B, still open
 
-- VIO18 on the dev board must be 3.3 V before the TVP7002 leaves reset. It powers up at 1.83 V (measured on our
-  Maker go), so the empty R39 pads on the dev board get a 0R before the hat is plugged in. The audio pins do not
-  depend on it; the video bus does.
+- Fit 0R on the empty R39 pads of the dev board before the hat is plugged in. It ties VIO18 to 3.3 V. Without it
+  VIO18 powers up at 1.83 V (measured on our Maker go), and pins on that supply take at most VIO18 + 0.3 V
+  (CH32H417 datasheet V1.5, table 3-1). The hat pulls four of them to 3.3 V from power-up: PF12 and PF13 (I2C, R9 and
+  R10) and PB11 and PB12 (R28 and R27). Setting VIO18 in firmware comes too late for those. The video bus needs
+  3.3 V there too; the audio pins are on another supply.
 - The video bus is not length matched: the 16 data lines are 6.7 to 16.6 mm and VD_PCLK is 61.7 mm with two vias,
   because the pixel clock input (PF11) is on the other header.
 - Placement rotations for U1, U3 and U4 have not been checked in JLC's preview, which does not show parts it has

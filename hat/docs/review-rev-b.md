@@ -126,6 +126,6 @@ The pigtail wiring and the capture firmware follow `hat/README.md`, not the FX3 
    UNCHECKED; U6 (TLV75533) also wants a second look (a half-turn from its SOT-23-5 siblings).
 4. U3/U4: order SOT-23-5 via global sourcing, or switch to the in-stock X2SON TLV75519PDQNR (footprint change)?
 5. J4/J5 socket mounting side and pin-1 mirroring (see above): confirm before order.
-6. VIO18 on the dev board must be at 3.3 V before the TVP7002 leaves reset (SLES206C): R39 fitted 0R, or
-   firmware sets PWR_CTLR VIO18=3.3V first. A fit decision to settle with the order.
+6. VIO18 on the dev board must be at 3.3 V from power-up, so R39 there is fitted 0R before the hat is plugged
+   in. Firmware cannot do it instead: the hat's pull-ups are on before it runs. See `review-rev-c.md`.
 7. Nothing is ordered, nothing is in the cart. Order only on your go, after this review.

@@ -388,6 +388,8 @@ int main(int argc, char **argv) {
             if (n.kind == 2 && !p.empty()) o << "via " << n.code << " " << OX + p.back()[1] * G << " " << OY + p.back()[2] * G << "\n";
         }
     }
+    o.close();
+    if (!o) { printf("pf: cannot write %s\n", argv[2]); return 5; }
     printf("pf: done, unrouted %d, %.1f s\n", un, el());
     return un ? 3 : 0;
 }

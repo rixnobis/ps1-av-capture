@@ -12,9 +12,9 @@
   is 5 x 5 at 1.2 mm (SLMA002H's example uses 25 vias of 0.33 mm), and paste goes on as 36
   windowpanes between the via rows: 0.2 mm webs, 0.1 mm in from the pad edge, each corner next
   to a via cut at 45 degrees so no paste comes closer than 0.35 mm to a via centre (0.2 mm from
-  the 0.3 mm hole). Coverage 53.7 %. The vias stay open (not plugged, not tented): SLMA002H
-  says tenting from the far side increases voiding, and with paste kept off the holes no fab
-  option is needed. At the old 0.8 mm via pitch, panes kept off the holes reach about 40 %.
+  the 0.3 mm hole). Coverage 53.7 %. The vias are not plugged. They are open on the component
+  side, inside the pad, and the bottom solder mask covers them. SLMA002H warns that covering the far
+  side increases voiding; keeping the paste off the holes is what limits the wicking here. At the old 0.8 mm via pitch, panes kept off the holes reach about 40 %.
 - FX3 BGA-121: LCSC pads are 0.40 mm. AN70707 recommends 11 mil (0.28 mm) for pad, mask
   and paste.
 - USB3-B: the shell pads are numbered 10/11; the USB3_B symbol calls the shell SH.
