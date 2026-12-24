@@ -6,3 +6,9 @@
 (rule "track floor"
   (condition "A.Type == 'track'")
   (constraint track_width (min 0.1mm)))
+
+# The 0.15 mm video traces are 75 ohm microstrip over In1 (docs/stackup.md). GND fill beside them pulls that
+# down (66 ohm with the fill at 0.15 mm), so the fill stays 0.4 mm off: 74 ohm.
+(rule "fill off the video traces"
+  (condition "A.NetClass == 'Video' && A.Type == 'Track' && B.Type == 'Zone'")
+  (constraint clearance (min 0.4mm)))

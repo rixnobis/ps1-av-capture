@@ -401,11 +401,11 @@
         "line_style": 0,
         "microvia_diameter": 0.3,
         "microvia_drill": 0.1,
-        "name": "USB",
+        "name": "Video",
         "pcb_color": "rgba(0, 0, 0, 0.000)",
-        "priority": 1,
+        "priority": 4,
         "schematic_color": "rgba(0, 0, 0, 0.000)",
-        "track_width": 0.25,
+        "track_width": 0.15,
         "tuning_profile": "",
         "via_diameter": 0.45,
         "via_drill": 0.2,
@@ -418,22 +418,6 @@
     "net_colors": {},
     "netclass_assignments": {},
     "netclass_patterns": [
-      {
-        "netclass": "USB",
-        "pattern": "AUD_DP"
-      },
-      {
-        "netclass": "USB",
-        "pattern": "AUD_DM"
-      },
-      {
-        "netclass": "USB",
-        "pattern": "AUD_DP_C"
-      },
-      {
-        "netclass": "USB",
-        "pattern": "AUD_DM_C"
-      },
       {
         "netclass": "PowerHi",
         "pattern": "+5V"
@@ -452,7 +436,7 @@
       },
       {
         "netclass": "Power",
-        "pattern": "+3V3_AUD"
+        "pattern": "AUD_AVDD"
       },
       {
         "netclass": "Power",
@@ -480,26 +464,26 @@
       },
       {
         "netclass": "Power",
-        "pattern": "VBUS_AUD"
+        "pattern": "AUD_OSC_VDD"
       },
       {
         "netclass": "Plane",
         "pattern": "GND"
       },
       {
-        "netclass": "Analog",
+        "netclass": "Video",
         "pattern": "TVP_RIN*"
       },
       {
-        "netclass": "Analog",
+        "netclass": "Video",
         "pattern": "TVP_GIN*"
       },
       {
-        "netclass": "Analog",
+        "netclass": "Video",
         "pattern": "TVP_BIN*"
       },
       {
-        "netclass": "Analog",
+        "netclass": "Video",
         "pattern": "TVP_SOGIN*"
       },
       {
@@ -515,7 +499,7 @@
         "pattern": "AIN_*"
       },
       {
-        "netclass": "Analog",
+        "netclass": "Video",
         "pattern": "VIN_*"
       },
       {

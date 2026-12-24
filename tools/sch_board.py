@@ -61,10 +61,17 @@ def build_pcm(footprint):
     return L.custom("PCM2903C", [{"left": left, "right": right}], footprint=footprint)
 
 
+def build_pcm1860(footprint):
+    rows = [(p, n, et(n)) for p, n in table("pcm1860")]
+    return L.custom("PCM1860", [{"left": rows[:15], "right": rows[:14:-1]}], footprint=footprint)
+
+
 # ---------------------------------------------------------------- sheets and placement
 class Board:
-    def __init__(self, root_uuid, sheets, refs, fp, lcsc_passive):
-        """sheets: {key: (name, file, title, paper)}; refs: the last hand-assigned number per prefix."""
+    def __init__(self, root_uuid, sheets, refs, fp, lcsc_passive, side_text=False):
+        """sheets: {key: (name, file, title, paper)}; refs: the last hand-assigned number per prefix;
+        side_text: see sch_lib.Sheet.place."""
+        self.side_text = side_text
         self.root_uuid = root_uuid
         self.sheets = {k: L.Sheet(*v) for k, v in sheets.items()}
         for s in self.sheets.values():
@@ -103,6 +110,8 @@ class Board:
         margin = 24.0 if angs & {0.0, 180.0} else 4.0       # side labels need room
         vmargin = 16.0 if angs & {90.0, 270.0} else 5.0     # labels above / below
         w, h = (x1 - x0) + 2 * margin, (y1 - y0) + 2 * vmargin
+        if self.side_text and angs and angs <= {90.0, 270.0}:
+            w += max(0.0, 1.2 * max(len(value), 4) - 1.0)
         if sh.cx + w > sh.bx0 + max(sh.bw, w) + 0.01:
             sh.cx, sh.cy, sh.rowh = sh.bx0, sh.cy + sh.rowh, 0.0
         x, y = sh.cx + margin - x0, sh.cy + vmargin + y1
@@ -116,7 +125,7 @@ class Board:
         if note:
             fields += (("Note", note),)
         sh.place(sym, ref, value, x, y, {str(k): v for k, v in nets.items()}, unit=unit,
-                 footprint=self.fp.get(fp, fp), fields=fields, dnp=dnp, path=sh.path,
+                 footprint=self.fp.get(fp, fp), fields=fields, dnp=dnp, path=sh.path, side_text=self.side_text,
                  in_bom=sym.lib_id != "Mechanical:MountingHole" and not sym.lib_id.startswith("power:"))
         sh.cx += w
         sh.rowh = max(sh.rowh, h)
@@ -185,25 +194,33 @@ class Board:
 
 
 # ================================================================ input sheet
-def input_sheet(b, pinout):
-    """pinout: where the multi-out pinout is documented, as seen from this board."""
+INPUT_J1 = ("VIN_R", "VIN_G", "VIN_B", "VIN_Y", "VIN_CVBS", "AIN_L", "AIN_R")   # J1 pins 1, 3, 5 ... 13
+INPUT_ESD = ({1: "VIN_R", 2: "VIN_G", 4: "VIN_B", 5: "VIN_CVBS"},
+             {1: "VIN_Y", 2: "AIN_L_C", 4: "AIN_R_C", 5: None})
+
+
+def input_sheet(b, pinout, j1=INPUT_J1, esd=INPUT_ESD, audio_tvs=False):
+    """pinout: where the multi-out pinout is documented, as seen from this board. j1: signals on J1's odd
+    pins, in order; esd: the channel nets of the two clamps. Both follow the layout, so each board has its own."""
     b.heading("input", "PS1 AV multi-out via a short pigtail to a multi-AV male plug (pinout in "
               f"{pinout}). Multi-out +5V (pin 3) and S-Video C (pin 6) are not carried.")
     b.put("input", stk("Connector_Generic", "Conn_02x07_Odd_Even"), "J", "AV_PIGTAIL", {
-        1: "VIN_R", 2: "GND", 3: "VIN_G", 4: "GND", 5: "VIN_B", 6: "GND", 7: "VIN_Y", 8: "GND",
-        9: "VIN_CVBS", 10: "GND", 11: "AIN_L", 12: "GND", 13: "AIN_R", 14: "GND"}, "PHD14", ref="J1",
+        **{2 * i + 1: n for i, n in enumerate(j1)}, **{2 * i + 2: "GND" for i in range(7)}}, "PHD14", ref="J1",
         lcsc="C471471", dnp=True, note="Hand-soldered, not in the JLC assembly. JST PHD 2x7 (B14B-PHDSS), keyed and latching; each signal pairs with the ground beside it")
     b.heading("input", "75 ohm termination at the connector, then ESD, then AC coupling (TVP7002: 0.1 uF; "
               "SOG inputs: 1 nF). CVBS and Y also reach spare ADC inputs, so luma can be digitised.")
     for n in ("R", "G", "B", "CVBS", "Y"):
         b.res("input", "75", f"VIN_{n}", "GND")
     b.put("input", stk("Power_Protection", "TPD4E05U06DQA"), "D", "TPD4E05U06DQAR",
-          {1: "VIN_R", 2: "VIN_G", 4: "VIN_B", 5: "VIN_CVBS", 3: "GND", 8: "GND",
-           6: None, 7: None, 9: None, 10: None}, "USON10", lcsc="C138714")
+          {3: "GND", 8: "GND", 6: None, 7: None, 9: None, 10: None, **esd[0]}, "USON10", lcsc="C138714")
     b.put("input", stk("Power_Protection", "TPD4E05U06DQA"), "D", "TPD4E05U06DQAR",
-          {1: "VIN_Y", 2: "AIN_L_C", 4: "AIN_R_C", 5: None, 3: "GND", 8: "GND",
-           6: None, 7: None, 9: None, 10: None}, "USON10", lcsc="C138714",
-          note="Audio channels sit after the coupling cap, where the signal rides on VCOM")
+          {3: "GND", 8: "GND", 6: None, 7: None, 9: None, 10: None, **esd[1]}, "USON10", lcsc="C138714",
+          note=None if audio_tvs else "Audio channels sit after the coupling cap, where the signal rides on VCOM")
+    if audio_tvs:
+        b.heading("input", "Audio ESD before the coupling caps. The parts are bidirectional: a one-way clamp conducts at "
+                  "about -0.6 V, and a full-scale input swings to -3 V here.")
+        for ch in ("L", "R"):
+            b.put("input", stk("Device", "D_TVS"), "D", "PESD5V0U1BL", {1: f"AIN_{ch}", 2: "GND"}, "TVS1006", lcsc="C85389")
     b.cap("input", "100n", "VIN_R", "TVP_RIN1")
     b.cap("input", "100n", "VIN_G", "TVP_GIN1")
     b.cap("input", "100n", "VIN_B", "TVP_BIN1")
@@ -347,3 +364,46 @@ def audio_sheet(b, pcm):
         b.cap("audio", "2.2u", f"AIN_{ch}", f"AIN_{ch}_C")
         b.res("audio", "10k", f"AIN_{ch}_C", f"AUD_VIN{ch}")
         b.cap("audio", "330p", f"AUD_VIN{ch}")
+
+
+def audio_i2s_sheet(b, adc):
+    """PCM1860 line-in ADC as I2S master at 48 kHz (SLAS831D). All of it runs from 3.3 V."""
+    b.heading("audio", "PCM1860 hardware-controlled ADC. AVDD comes from the 3.3 V LDO (+3V3A) through a bead, DVDD and "
+              "IOVDD from the board's +3V3; no 5 V analog rail. LDO is the internal 1.8 V regulator's decoupling pin.")
+    b.put("audio", adc, "U", "PCM1860DBT", {
+        "1": None, "2": None, "3": "AUD_VINL", "4": "AUD_VINR", "5": None, "6": "AUD_VREF", "7": "GND",
+        "8": "AUD_AVDD", "9": None, "10": "GND", "11": "AUD_LDO", "12": "GND", "13": "+3V3", "14": "+3V3",
+        "15": "AUD_SCKI", "16": "AUD_LRCK", "17": "AUD_BCK", "18": "AUD_DOUT", "19": "AUD_INT", "20": "GND",
+        "21": "GND", "22": "GND", "23": "GND", "24": "GND", "25": "GND", "26": "+3V3",
+        "27": None, "28": None, "29": None, "30": None}, "PCM1860", lcsc="C1520799")
+    b.bead("audio", "+3V3A", "AUD_AVDD")
+    b.cap("audio", "10u", "AUD_AVDD")
+    b.cap("audio", "100n", "AUD_AVDD")
+    b.cap("audio", "1u", "AUD_VREF")
+    b.cap("audio", "10u", "AUD_LDO")
+    b.cap("audio", "100n", "AUD_LDO")
+    b.cap("audio", "10u", "+3V3")
+    b.cap("audio", "100n", "+3V3")
+    b.heading("audio", "Mode pins: MD1:MD0 = 01, master at 512 fs; MD4 low, I2S format; MD3 low, FIR filter; "
+              "MD6:MD5:MD2 = 000, VINL1/VINR1 single-ended at 0 dB. INT is pulled high for active mode.")
+    b.res("audio", "10k", "AUD_INT", "+3V3")
+    b.heading("audio", "24.576 MHz oscillator into SCKI (3.3 V CMOS): 512 fs = 48 kHz. XI is grounded and XO open, "
+              "because the crystal input is not used.")
+    b.put("audio", stk("Oscillator", "ASE-xxxMHz"), "X", "24.576MHz",
+          {1: "AUD_OSC_VDD", 2: "GND", 3: "AUD_OSC", 4: "AUD_OSC_VDD"}, "OSC3225", lcsc="C5203547")
+    b.bead("audio", "+3V3", "AUD_OSC_VDD")
+    b.cap("audio", "100n", "AUD_OSC_VDD")
+    b.res("audio", "22", "AUD_OSC", "AUD_SCKI")
+    b.heading("audio", "I2S to the CH32H417 SAI block B, 22R at the source: SD PF6, SCK PF8, FS PF9 (all AF6). "
+              "FS is delayed by about 90 ns: the SAI needs it to change after BCK falls, and the ADC may do it 10 ns before. "
+              "FS also goes to PA7 (TIM10_CH2, AF9), so a timer can stamp it against VSYNC on PA1 (TIM9_CH2).")
+    b.res("audio", "22", "AUD_DOUT", "SAI_SD")
+    b.res("audio", "22", "AUD_BCK", "SAI_SCK")
+    b.res("audio", "2k", "AUD_LRCK", "SAI_FS")
+    b.cap("audio", "33p", "SAI_FS")
+    b.heading("audio", "Line input: 10 uF coupling, then 100R and 10 nF at the pin (SLAS831D Figure 61). Full scale "
+              "is 2.1 Vrms, so the PS1's line level goes in without a divider. The pins bias to AVDD/2.")
+    for ch in ("L", "R"):
+        b.cap("audio", "10u", f"AIN_{ch}", f"AIN_{ch}_C")
+        b.res("audio", "100", f"AIN_{ch}_C", f"AUD_VIN{ch}")
+        b.cap("audio", "10n", f"AUD_VIN{ch}")
