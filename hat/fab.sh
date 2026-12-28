@@ -30,7 +30,8 @@ with open("build/fab/bom.csv", "w", newline="") as o:
         w.writerow([v, ",".join(rs), p, l])
 # KiCad and JLC disagree on a package's zero rotation or its origin; each was read off JLC's placement preview
 ROT = {"USON-10_2.5x1.0mm_P0.5mm": -90, "SOT-23-6": -90, "SOT-23-5": -90, "R_Array_Convex_4x0402": 90}
-ROT_PART = {}                                           # LCSC number -> extra turn for one part
+ROT_PART = {"C2865381": 180}                            # one part, by LCSC number: its turn instead of the one above
+# tools/check_cpl.py compares both tables with JLC's own footprints
 n = 0
 with open("build/fab/pos.csv") as i, open("build/fab/cpl.csv", "w", newline="") as o:
     w = csv.writer(o)

@@ -4,7 +4,7 @@ One-channel PS1 capture hat for the Maker go CH32H417QEU6 dev board. Schematic: 
 (`tools/`); placement: `tools/build_hat_pcb.py`; routing: `tools/route_hat.py` and `tools/pf_route.cpp`.
 `./build.sh` runs everything (ERC, netlist checks, placement, routing, DRC, plane and geometry checks,
 renders in `renders/`) in about ten minutes. The same input gives the same board. `./fab.sh` writes the
-fab files, `tools/bom.py` the priced BOM in `docs/`. Nothing in the board file is edited by hand.
+fab files, `tools/bom.py` the priced BOM in `docs/`, and `tools/check_cpl.py` compares part rotations with JLC's. Nothing in the board file is edited by hand.
 
 ## AV pigtail (J1)
 Pins 1, 3, 5 ... 13: blue, red, green, composite, S-Video Y, audio right, audio left. The even pins are the
@@ -33,5 +33,5 @@ A PCM1860 digitises the line audio and sends it to the CH32H417 over I2S, so sou
 cable as the picture. The PCM1860 is the I2S master at 48 kHz, from its own 24.576 MHz oscillator. The MCU
 receives on SAI block B: data PF6, bit clock PF8, word clock PF9 (all AF6). The word clock also goes to PA7
 (TIM10_CH2), so firmware can time it against VSYNC on PA1 (TIM9_CH2) and measure the drift between sound
-and picture. SAI receive has not been run on hardware yet.
+and picture. SAI receive beside the video port has been run on a CH32H417, with the I2S signals made inside the chip.
 
