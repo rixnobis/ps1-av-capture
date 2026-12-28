@@ -81,7 +81,8 @@ The board already had the parts for it. U7 now takes HSOUT through R25 (0R), and
 - set HSOUT active high and wider than 2.5 us, inside the blanking (TVP7002 registers 0Eh, 07h, 21h),
 - put PB14 (CS#) in analog mode. CS# is tied to WR# here, and if the port sees it go high as well, it ends one empty
   buffer after another for the whole pause. In analog mode the port reads CS# as low; also measured.
-- keep every other interrupt shorter than the pause, or give this one the highest priority.
+- make the pause long enough for the worst delay from other interrupts plus the buffer change itself, which is what the
+  1.8 and 2.5 us above cover, or give this interrupt the highest priority.
 
 ## Hand-soldered pads
 
@@ -107,5 +108,8 @@ ground plane between the J4 pins. Probe those nets on J4's own solder joints: 18
   3.3 V there too; the audio pins are on another supply.
 - The video bus is not length matched: the 16 data lines are 6.7 to 16.6 mm and VD_PCLK is 61.7 mm with two vias,
   because the pixel clock input (PF11) is on the other header.
-- Placement rotations for U1, U3 and U4 have not been checked in JLC's preview, which does not show parts it has
-  no stock of. The parts new in rev C need the same check when the order is set up.
+- Placement rotations: `tools/check_cpl.py` compares every fitted part with JLC's own footprint, pin by pin. It found
+  U3 and U4 a quarter turn off, now corrected in `fab.sh`. JLC's preview then shows pin 1 of the other ICs, both
+  oscillators and the LED on the board's marks. Two parts are left. U1 matches JLC's footprint but has no preview
+  while it is out of stock. JLC has no footprint or model for U6 (PCM1860): order with "Confirm Parts Placement"
+  and check pin 1 at the triangle.

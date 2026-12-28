@@ -4,7 +4,7 @@ One-channel PS1 capture hat for the Maker go CH32H417QEU6 dev board. Schematic: 
 (`tools/`); placement: `tools/build_hat_pcb.py`; routing: `tools/route_hat.py` and `tools/pf_route.cpp`.
 `./build.sh` runs everything (ERC, netlist checks, placement, routing, DRC, plane and geometry checks,
 renders in `renders/`) in about ten minutes. The same input gives the same board. `./fab.sh` writes the
-fab files, `tools/bom.py` the priced BOM in `docs/`. Nothing in the board file is edited by hand.
+fab files, `tools/bom.py` the priced BOM in `docs/`, and `tools/check_cpl.py` compares part rotations with JLC's. Nothing in the board file is edited by hand.
 
 ## AV pigtail (J1)
 Pins 1, 3, 5 ... 13: blue, red, green, composite, S-Video Y, audio right, audio left. The even pins are the
