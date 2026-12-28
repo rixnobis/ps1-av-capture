@@ -249,15 +249,16 @@ for jref, jval, jnets in (("J4", "MAKERGO_U12", J4_NETS), ("J5", "MAKERGO_U13", 
 heading("mcu", "+3V3 bulk at the header: 10u + 100n.")
 cap("mcu", "10u", "+3V3")
 cap("mcu", "100n", "+3V3")
-heading("mcu", "Bus control. UHSIF CS# and WR# (active low) are driven low together while capturing: "
-        "Y = CAP_EN_N AND CAP_QUAL. CAP_EN_N idles high through 10k; CAP_QUAL is tied high by a 0R, with a "
-        "DNP 0R to VD_HS as an option to gate on HSOUT later. The 0R CS#-WR# link lets them be split.")
+heading("mcu", "Bus control. UHSIF CS# and WR# (active low) are driven low together during each line: "
+        "Y = CAP_EN_N AND CAP_QUAL. CAP_EN_N idles high through 10k and stays high while capturing, so HSOUT, "
+        "active high, pauses the bus between lines: UHSIF drops the words that arrive while it changes buffers. "
+        "The DNP 0R to +3V3 is the alternative, no pause. The 0R CS#-WR# link lets them be split.")
 put("mcu", stk("74xGxx", "74LVC1G08"), "U", "74LVC1G08GV", {
     1: "CAP_EN_N", 2: "CAP_QUAL", 3: "GND", 4: "UHSIF_CS_N", 5: "+3V3"}, "SOT23-5", lcsc="C19829591")
 cap("mcu", "100n", "+3V3")
 res("mcu", "10k", "CAP_EN_N", "+3V3")
-res("mcu", "0", "CAP_QUAL", "+3V3")
-res("mcu", "0", "VD_HS", "CAP_QUAL", dnp=True)
+res("mcu", "0", "CAP_QUAL", "+3V3", dnp=True)
+res("mcu", "0", "VD_HS", "CAP_QUAL")
 res("mcu", "0", "UHSIF_CS_N", "UHSIF_WR_N")
 heading("mcu", "MCU_OE_N and MCU_RD_N: 1k pull-ups to +3V3 (the board loads OE# with an LED to VDDIO). "
         "RDNE, WRNF and AF# are not used; probe them at the J4 solder joints 18, 20 and 24.")

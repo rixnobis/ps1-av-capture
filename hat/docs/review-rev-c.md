@@ -13,9 +13,9 @@ The gerbers and drill files are in `hat/fab/ps1-av-hat-gerbers.zip`. The renders
   comes from the hat's own 3.3 V analog LDO (+3V3A) through a ferrite bead.
 - Full-scale input is 2.1 Vrms single-ended, which is 5.9 Vpp (SLAS831D 7.5), from a 3.3 V supply. Rev B's
   codec reached full scale at 2.6 Vpp after its divider, so this input has 7 dB more room and no divider.
-- The PS1's line level has NOT been measured. That it stays under 5.9 Vpp is an expectation. Measure it at the
-  multi-out with a full-scale tone before ordering. If it is too high, R21 and R22 (100R in series with the
-  inputs) are where a divider goes.
+- The PS1's loudest sine is 1.13 Vrms on an SCPH-1001 and at most 1.20 Vrms on an SCPH-7001, read with a multimeter
+  at the console's audio plug (315 Hz at 97 % of the SPU's range). At full range that is 1.23 Vrms, 4.6 dB under
+  the input's limit, so no divider is needed at R21 and R22.
 - ESD on the audio inputs is one bidirectional part per channel (PESD5V0U1BL, 5 V both ways), in front of the
   coupling capacitors. Rev B's TPD4E05U06 conducts one way at about -0.6 V. On the PCM1860's biased input it would
   have clipped anything above about 4.5 Vpp, short of the 5.9 Vpp range.
@@ -64,6 +64,24 @@ away from AGND and the inputs, and one shared ground plane.
 
 The buck stays where it is: moving it means re-routing the rev B power section. Its noise in the audio has not
 been measured. If it shows up on the first board, the buck is the part to move.
+
+## The video bus pauses between lines
+
+The CH32H417's parallel port (UHSIF) loses words whenever it moves to the next buffer, because the vendor library makes
+that move in an interrupt handler. Measured on a CH32H417 with a counter on the data pins: 11 words lost per buffer
+at a 6.7 MHz pixel clock, 15 at 13.3 MHz, 27 at 33 MHz and 49 at 67 MHz.
+
+With WR# high between lines, each line ends a buffer and the move happens in the pause. A pause of 0.9 us is too
+short; from 1.8 us at 13.3 MHz and 2.5 us at 33 MHz no line lost a word (312989 and 712251 lines of 768 pixels,
+20 s each).
+
+The board already had the parts for it. U7 now takes HSOUT through R25 (0R), and R24, the 0R to
++3V3, is left out. The copper is the same. Firmware has to:
+- keep CAP_EN_N (PA5) high while capturing, and turn on the pull-up on PA0 (VD_HS) before the TVP7002 drives it,
+- set HSOUT active high and wider than 2.5 us, inside the blanking (TVP7002 registers 0Eh, 07h, 21h),
+- put PB14 (CS#) in analog mode. CS# is tied to WR# here, and if the port sees it go high as well, it ends one empty
+  buffer after another for the whole pause. In analog mode the port reads CS# as low; also measured.
+- keep every other interrupt shorter than the pause, or give this one the highest priority.
 
 ## Hand-soldered pads
 

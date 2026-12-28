@@ -33,5 +33,5 @@ A PCM1860 digitises the line audio and sends it to the CH32H417 over I2S, so sou
 cable as the picture. The PCM1860 is the I2S master at 48 kHz, from its own 24.576 MHz oscillator. The MCU
 receives on SAI block B: data PF6, bit clock PF8, word clock PF9 (all AF6). The word clock also goes to PA7
 (TIM10_CH2), so firmware can time it against VSYNC on PA1 (TIM9_CH2) and measure the drift between sound
-and picture. SAI receive has not been run on hardware yet.
+and picture. SAI receive beside the video port has been run on a CH32H417, with the I2S signals made inside the chip.
 
